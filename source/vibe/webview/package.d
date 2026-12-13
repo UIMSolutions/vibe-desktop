@@ -32,7 +32,11 @@ final class WebView {
     }
     void close() { checkOwner(); if (handle) { check(webview_destroy(handle)); handle = null; bindings = null; } }
     void title(string value) { checkOwner(); check(webview_set_title(handle, value.toStringz)); }
-    void size(int width, int height) { checkOwner(); check(webview_set_size(handle, width, height, 0)); }
+    void size(int width, int height) {
+        checkOwner();
+        if (width <= 0 || height <= 0) throw new Exception("Invalid window dimensions");
+        check(webview_set_size(handle, width, height, WEBVIEW_HINT_NONE()));
+    }
     void navigate(string url) { checkOwner(); check(webview_navigate(handle, url.toStringz)); }
     void html(string value) { checkOwner(); check(webview_set_html(handle, value.toStringz)); }
     void eval(string js) { checkOwner(); check(webview_eval(handle, js.toStringz)); }
@@ -92,6 +96,7 @@ void runDesktop(string title, ushort port,
             settings.port = port;
             settings.bindAddresses = ["127.0.0.1"];
             auto listener = listenHTTP(settings, handler);
+            scope(exit) listener.stopListening();
             auto timer = setTimer(20.msecs, {
                 if (atomicLoad(stop)) { exitEventLoop(false); return; }
                 foreach (job; requests.drain()) {
