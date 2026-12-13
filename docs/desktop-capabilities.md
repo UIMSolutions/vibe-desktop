@@ -19,7 +19,18 @@ owning GUI thread. No clipboard access is exported to JavaScript or HTTP.
 Protected mode continues to prohibit native JavaScript bindings.
 
 The clipboard facade and deny-before-dispatch unit tests are implemented.
-A real GTK clipboard adapter, GUI-thread dispatch and platform integration
-tests are still required. Dialog, notification and window capability names
+A GTK clipboard adapter and integration test now exist; CI verification is pending.
+Cross-thread GUI dispatch is still required. Dialog, notification and window capability names
 are reserved; their services are not implemented yet. File selection will
 not imply arbitrary filesystem access. Windows and macOS remain unverified.
+
+## Native clipboard on Linux
+
+After creating a WebView on the process GUI thread, import
+vibe.webview.clipboard and call createNativeClipboard(policy). The returned
+service must be used only on that thread, while GTK is alive. Calls from
+other threads fail rather than scheduling work. The native read is synchronous
+and may block while waiting for the clipboard owner. No text available maps
+to an empty string. Text is UTF-8; embedded NUL is rejected. Compile
+native/linux/clipboard.cpp into the custom libwebview.so as shown in CI.
+The protected browser has no clipboard bridge supplied by this service.
