@@ -1,6 +1,7 @@
 module app;
 import vibe.webview;
 import vibe.vibe;
+import vibe.http.router : URLRouter;
 import std.json : JSONValue, JSONType;
 import std.stdio : writeln;
 import std.conv : to;
@@ -8,9 +9,7 @@ import std.conv : to;
 JSONValue echo(JSONValue args) { return args; }
 JSONValue fail(JSONValue args) { throw new Exception("expected failure"); }
 
-void main() {
-    bool passed = false;
-    runDesktop("Bridge integration test", 18765, (req, res) {
+void serve(HTTPServerRequest req, HTTPServerResponse res) {
         if (req.path == "/api/health") {
             res.writeBody("ok", "text/plain");
         } else if (req.path == "/") {
@@ -37,10 +36,24 @@ window.addEventListener("load", async () => {
             res.statusCode = 404;
             res.writeBody("not found", "text/plain");
         }
-    }, (view) {
-        view.bind("syncHello", (args) => JSONValue("hello"));
-        view.bindAsync("asyncEcho", &echo);
-        view.bindAsync("asyncFail", &fail);
+}
+
+URLRouter createRouter() {
+    auto router = new URLRouter;
+    router.get("/", &serve);
+    router.get("/api/health", &serve);
+    return router;
+}
+
+void main() {
+    bool passed = false;
+    DesktopSettings settings;
+    settings.title = "Bridge integration test";
+    auto app = new DesktopApplication(settings, &createRouter);
+    app.bind("syncHello", (args) => JSONValue("hello"));
+    app.bindAsync("asyncEcho", &echo);
+    app.bindAsync("asyncFail", &fail);
+    app.run((view) {
         view.bind("finish", (args) {
             passed = args.array.length == 1 && args.array[0].type == JSONType.true_;
             view.terminate();
