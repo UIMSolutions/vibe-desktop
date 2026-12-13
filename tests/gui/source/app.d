@@ -49,6 +49,7 @@ void main() {
     bool passed = false;
     DesktopSettings settings;
     settings.title = "Bridge integration test";
+    settings.protectedMode = false; // Native bridge regression test.
     auto app = new DesktopApplication(settings, &createRouter);
     app.bind("syncHello", (args) => JSONValue("hello"));
     app.bindAsync("asyncEcho", &echo);
