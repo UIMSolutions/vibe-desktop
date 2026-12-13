@@ -38,13 +38,13 @@ URLRouter createRouter() {
     });
     router.get("/api/check", (req, res) { res.writeBody("ok", "text/plain"); });
     router.post("/api/check", (req, res) { res.writeBody("ok", "text/plain"); });
-    router.post("/api/result", (req, res) {
+    router.post("/api/result", (HTTPServerRequest req, HTTPServerResponse res) {
         // The browser calls this route only after all checks pass.
         writeln("PROTECTED_BROWSER_PASS");
         stdout.flush();
         res.writeBody("ok", "text/plain");
     });
-    router.post("/api/failure", (req, res) {
+    router.post("/api/failure", (HTTPServerRequest req, HTTPServerResponse res) {
         writeln("PROTECTED_BROWSER_FAIL");
         stdout.flush();
         res.writeBody("failed", "text/plain");
