@@ -1,6 +1,8 @@
 module vibe.webview;
 import vibe.webview.native;
 import vibe.webview.queue;
+import vibe.http.router : URLRouter;
+import std.file : readText;
 public alias AsyncHandler = JSONValue function(JSONValue);
 private struct AsyncRequest { string id; string args; AsyncHandler handler; }
 import core.thread : Thread;
@@ -82,7 +84,18 @@ final class WebView {
 void runDesktop(string title, ushort port,
     void function(HTTPServerRequest, HTTPServerResponse) handler,
     void delegate(WebView) configure = null, bool debugMode = false) {
-    auto view = new WebView(debugMode);
+    DesktopSettings settings;
+    settings.title = title;
+    settings.port = port;
+    settings.debugMode = debugMode;
+    runDesktopImpl(settings, handler, null, configure);
+}
+
+private void runDesktopImpl(DesktopSettings options,
+    void function(HTTPServerRequest, HTTPServerResponse) handler,
+    RouterFactory factory, void delegate(WebView) configure) {
+    options.validate();
+    auto view = new WebView(options.debugMode);
     scope(exit) view.close();
     auto requests = new Mailbox!AsyncRequest;
     view.requests = requests;
@@ -94,9 +107,11 @@ void runDesktop(string title, ushort port,
         bool signaled = false;
         try {
             auto settings = new HTTPServerSettings;
-            settings.port = port;
+            settings.port = options.port;
             settings.bindAddresses = ["127.0.0.1"];
-            auto listener = listenHTTP(settings, handler);
+            auto router = factory is null ? null : factory();
+            if (factory !is null && router is null) throw new Exception("Router factory returned null");
+            auto listener = factory is null ? listenHTTP(settings, handler) : listenHTTP(settings, router);
             scope(exit) listener.stopListening();
             auto timer = setTimer(20.msecs, {
                 if (atomicLoad(stop)) { exitEventLoop(false); return; }
@@ -121,9 +136,77 @@ void runDesktop(string title, ushort port,
     scope(exit) { requests.close(); atomicStore(stop, true); worker.join(); }
     ready.wait();
     if (startupError.length) throw new Exception(startupError);
-    view.title(title);
-    view.size(1024, 768);
+    view.title(options.title);
+    view.size(options.width, options.height);
     if (configure) configure(view);
-    view.navigate("http://127.0.0.1:" ~ port.to!string ~ "/");
+    view.navigate("http://127.0.0.1:" ~ options.port.to!string ~ "/");
     view.run();
+}
+
+/// Configuration for a local desktop application.
+struct DesktopSettings {
+    string title = "Desktop Application";
+    int width = 1280;
+    int height = 800;
+    ushort port = 18765;
+    bool debugMode = false;
+
+    void validate() const {
+        if (!title.length || width <= 0 || height <= 0 || port == 0)
+            throw new Exception("Invalid desktop settings");
+    }
+
+    static DesktopSettings fromFile(string path) {
+        auto data = parseJSON(readText(path));
+        DesktopSettings result;
+        if ("title" in data.object) result.title = data["title"].str;
+        if ("width" in data.object) result.width = data["width"].integer.to!int;
+        if ("height" in data.object) result.height = data["height"].integer.to!int;
+        if ("port" in data.object) result.port = data["port"].integer.to!ushort;
+        if ("debugMode" in data.object) result.debugMode = data["debugMode"].boolean;
+        result.validate();
+        return result;
+    }
+}
+
+/// Called on the backend thread; construct all router state there.
+alias RouterFactory = URLRouter function();
+
+/// Configure bindings on the GUI thread before navigation.
+final class DesktopApplication {
+    private DesktopSettings options;
+    private RouterFactory factory;
+    private void delegate(WebView)[] bindings;
+    private bool started;
+
+    this(DesktopSettings options, RouterFactory factory) {
+        options.validate();
+        if (factory is null) throw new Exception("Router factory required");
+        this.options = options;
+        this.factory = factory;
+    }
+    void bind(string name, JSONValue delegate(JSONValue) handler) {
+        if (started || handler is null) throw new Exception("Invalid binding registration");
+        bindings ~= (WebView view) { view.bind(name, handler); };
+    }
+    void bindAsync(string name, AsyncHandler handler) {
+        if (started || handler is null) throw new Exception("Invalid binding registration");
+        bindings ~= (WebView view) { view.bindAsync(name, handler); };
+    }
+    void run() {
+        if (started) throw new Exception("DesktopApplication is single-use");
+        started = true;
+        runDesktopImpl(options, null, factory, (WebView view) {
+            foreach (configure; bindings) configure(view);
+        });
+    }
+}
+
+unittest {
+    DesktopSettings settings;
+    settings.validate();
+    settings.port = 0;
+    bool rejected;
+    try { settings.validate(); } catch (Exception) { rejected = true; }
+    assert(rejected);
 }
