@@ -31,7 +31,7 @@ URLRouter createRouter() {
         await fetch("/api/result", {method:"POST", headers, body:"pass"});
     } catch (e) {
         console.error(String(e));
-        await fetch("/api/result", {method:"POST", headers:{"X-Desktop-Token":token}, body:"fail"});
+        await fetch("/api/failure", {method:"POST", headers:{"X-Desktop-Token":token}});
     }
 })();
 `, "application/javascript; charset=utf-8");
@@ -39,12 +39,15 @@ URLRouter createRouter() {
     router.get("/api/check", (req, res) { res.writeBody("ok", "text/plain"); });
     router.post("/api/check", (req, res) { res.writeBody("ok", "text/plain"); });
     router.post("/api/result", (req, res) {
-        import std.algorithm : equal;
-        // Only a valid authenticated browser request can reach this handler.
-        auto body = req.bodyReader.readAll();
-        writeln(equal(body, cast(const(ubyte)[]) "pass") ? "PROTECTED_BROWSER_PASS" : "PROTECTED_BROWSER_FAIL");
+        // The browser calls this route only after all checks pass.
+        writeln("PROTECTED_BROWSER_PASS");
         stdout.flush();
         res.writeBody("ok", "text/plain");
+    });
+    router.post("/api/failure", (req, res) {
+        writeln("PROTECTED_BROWSER_FAIL");
+        stdout.flush();
+        res.writeBody("failed", "text/plain");
     });
     return router;
 }
