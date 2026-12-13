@@ -1,5 +1,8 @@
 module vibe.webview.native;
+package int WEBVIEW_HINT_NONE() { return vibe_webview_hint_none(); }
 extern(C) nothrow @nogc {
+    // Supplied by a C ABI shim compiled against the installed webview header.
+    int vibe_webview_hint_none();
     alias Handle = void*;
     Handle webview_create(int debugMode, void* window);
     int webview_destroy(Handle w);
