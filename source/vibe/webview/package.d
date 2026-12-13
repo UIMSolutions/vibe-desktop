@@ -1,0 +1,83 @@
+module vibe.webview;
+import vibe.webview.native;
+import core.thread : Thread;
+import core.atomic : atomicLoad, atomicStore;
+import core.time : msecs;
+import core.sync.semaphore : Semaphore;
+import std.string : toStringz, fromStringz;
+import std.json : JSONValue, parseJSON;
+import std.conv : to;
+import vibe.vibe : HTTPServerSettings, HTTPServerRequest, HTTPServerResponse, listenHTTP, runEventLoop, exitEventLoop, setTimer;
+
+private void check(int result) {
+    if (result != 0) throw new Exception("Webview error: " ~ result.to!string);
+}
+
+// All methods except native dispatch/terminate must be called on GUI thread.
+final class WebView {
+    private Handle handle;
+    private alias Handler = JSONValue delegate(JSONValue);
+    private final class Binding { Handler handler; Handle view; }
+    private Binding[string] bindings;
+    this(bool debugMode = false) {
+        handle = webview_create(debugMode ? 1 : 0, null);
+        if (!handle) throw new Exception("Cannot create webview");
+    }
+    void close() { if (handle) { check(webview_destroy(handle)); handle = null; bindings = null; } }
+    void title(string value) { check(webview_set_title(handle, value.toStringz)); }
+    void size(int width, int height) { check(webview_set_size(handle, width, height, 0)); }
+    void navigate(string url) { check(webview_navigate(handle, url.toStringz)); }
+    void html(string value) { check(webview_set_html(handle, value.toStringz)); }
+    void eval(string js) { check(webview_eval(handle, js.toStringz)); }
+    void run() { check(webview_run(handle)); }
+    void bind(string name, Handler handler) {
+        if (name in bindings) throw new Exception("Duplicate binding");
+        auto b = new Binding; b.handler = handler; b.view = handle;
+        bindings[name] = b;
+        check(webview_bind(handle, name.toStringz, &bridge, cast(void*) b));
+    }
+    private static extern(C) void bridge(const(char)* id, const(char)* args, void* context) nothrow {
+        auto b = cast(Binding) context;
+        try {
+            auto result = b.handler(parseJSON(args.fromStringz.idup));
+            webview_return(b.view, id, 0, result.toString.toStringz);
+        } catch (Throwable) {
+            webview_return(b.view, id, 1, "\"Native operation failed\"".ptr);
+        }
+    }
+}
+
+// Invoke on the process main thread. Backend setup and handlers belong to worker.
+void runDesktop(string title, ushort port,
+    void function(HTTPServerRequest, HTTPServerResponse) handler,
+    void delegate(WebView) configure = null, bool debugMode = false) {
+    shared bool stop = false;
+    auto ready = new Semaphore;
+    string startupError;
+    auto worker = new Thread({
+        bool signaled = false;
+        try {
+            auto settings = new HTTPServerSettings;
+            settings.port = port;
+            settings.bindAddresses = ["127.0.0.1"];
+            auto listener = listenHTTP(settings, handler);
+            auto timer = setTimer(50.msecs, { if (atomicLoad(stop)) exitEventLoop(false); }, true);
+            ready.notify();
+            signaled = true;
+            runEventLoop();
+        } catch (Exception e) {
+            if (!signaled) { startupError = e.msg.idup; ready.notify(); }
+        }
+    });
+    worker.start();
+    scope(exit) { atomicStore(stop, true); worker.join(); }
+    ready.wait();
+    if (startupError.length) throw new Exception(startupError);
+    auto view = new WebView(debugMode);
+    scope(exit) view.close();
+    view.title(title);
+    view.size(1024, 768);
+    if (configure) configure(view);
+    view.navigate("http://127.0.0.1:" ~ port.to!string ~ "/");
+    view.run();
+}

@@ -1,0 +1,32 @@
+# vibe-webview 0.1.0 (prototype)
+DUB library targeting vibe.d >= 0.10.7 and the webview C ABI 0.12.0.
+
+## Build (Linux first)
+Install LDC, DUB, CMake, C++ toolchain, GTK and WebKitGTK development packages
+appropriate for webview 0.12.0. Build/install the shared webview library from
+https://github.com/webview/webview/tree/0.12.0 following upstream instructions.
+The linker must find libwebview.so (or an equivalent linker alias to the upstream
+shared library); the runtime loader must also find it. The exact upstream library
+filename varies by build configuration. Windows/macOS linking is not validated.
+
+    cd examples/hello
+    dub run --compiler=ldc2
+
+## Architecture
+GUI runs on process main thread. HTTP server runs on a dedicated D thread with
+its own vibe event loop. Startup semaphore prevents navigation before listen;
+atomic stop flag and periodic timer request shutdown on the backend thread.
+The JSON bridge runs synchronously on the GUI thread: only short operations.
+Use same-origin REST/WebSocket for backend work. The native ABI exposes dispatch,
+but managed cross-thread dispatch and asynchronous bridge are not yet implemented.
+
+## Security and limitations
+Development prototype only. Loopback is not authentication. Before deployment,
+implement per-session authentication, Host/Origin checks, CSRF protection,
+trusted navigation restrictions, and authenticated WebSocket upgrades. Never
+navigate untrusted pages while native bindings are active. Fixed port is an
+example, choose an unused port. Do not share thread-local application objects
+between GUI and backend. Runtime backend failure propagation and bounded shutdown
+are not implemented. WebSocket support is provided by vibe.d, not demonstrated.
+No compiler, DUB or WebKit was available in the authoring environment; no build
+or runtime test was performed. Compatibility is a target, not a certification.
