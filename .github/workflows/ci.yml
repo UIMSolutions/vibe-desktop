@@ -29,6 +29,24 @@ jobs:
             -o "$RUNNER_TEMP/webview-lib/libwebview.so"
           echo "LIBRARY_PATH=$RUNNER_TEMP/webview-lib" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$RUNNER_TEMP/webview-lib" >> "$GITHUB_ENV"
+      - name: Probe native Webview window sizing
+        run: |
+          cat > "$RUNNER_TEMP/probe.cc" <<'EOF'
+          #include <webview/webview.h>
+          #include <cstdio>
+          int main() {
+            std::printf("WEBVIEW_HINT_NONE=%d\n", int(WEBVIEW_HINT_NONE));
+            static_assert(WEBVIEW_HINT_NONE == 0, "D binding size hint mismatch");
+            auto w = webview_create(0, nullptr);
+            if (!w) return 1;
+            auto rc = webview_set_size(w, 1024, 768, WEBVIEW_HINT_NONE);
+            std::printf("native set_size result=%d\n", int(rc));
+            webview_destroy(w);
+            return rc == 0 ? 0 : 1;
+          }
+          EOF
+          g++ -std=c++11 "$RUNNER_TEMP/probe.cc" -I"$RUNNER_TEMP/webview/core/include" -L"$RUNNER_TEMP/webview-lib" -lwebview -o "$RUNNER_TEMP/probe"
+          timeout 30s xvfb-run -a dbus-run-session -- "$RUNNER_TEMP/probe"
       - name: Build library
         run: dub build --compiler=ldc2
       - name: Run unit tests
