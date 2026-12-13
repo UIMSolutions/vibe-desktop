@@ -103,6 +103,13 @@ private void runDesktopImpl(DesktopSettings options,
     auto policy = RequestPolicy("127.0.0.1:" ~ options.port.to!string, token);
     auto view = new WebView(options.debugMode);
     scope(exit) view.close();
+    if (options.protectedMode) {
+        version (linux) {
+            check(vibe_webview_restrict_navigation(view.handle, options.port));
+        } else {
+            throw new Exception("Native navigation policy unavailable");
+        }
+    }
     auto requests = new Mailbox!AsyncRequest;
     view.requests = requests;
     auto nativeHandle = view.handle;
