@@ -34,3 +34,15 @@ and may block while waiting for the clipboard owner. No text available maps
 to an empty string. Text is UTF-8; embedded NUL is rejected. Compile
 native/linux/clipboard.cpp into the custom libwebview.so as shown in CI.
 The protected browser has no clipboard bridge supplied by this service.
+
+## GUI dispatcher foundation
+
+GuiDispatcher is a bounded, mutex-protected queue for trusted D jobs.
+Construct it on the GUI thread. Worker threads may post delegates; only
+that owner may pump or close the queue. post returns false on overflow or
+shutdown. pump executes a bounded batch, optionally reporting exceptions.
+close discards pending jobs; running jobs are not interrupted. Captured
+state must be immutable or explicitly synchronized. Do not block a vibe.d
+fiber waiting for a GUI job. This initial dispatcher requires an explicit
+owner-side pump: automatic Webview event-loop scheduling and async result
+futures are not yet integrated. It is not exposed to browser code.
