@@ -1,0 +1,2 @@
+name "hello-vibe-webview"
+dependency "vibe-webview" path="../.."

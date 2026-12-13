@@ -1,1 +1,0 @@
-{"name":"vibe-webview","description":"Native webview 0.12 integration for vibe.d","targetType":"library","dependencies":{"vibe-d":">=0.10.7"},"libs":["webview"]}

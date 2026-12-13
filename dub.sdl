@@ -1,0 +1,8 @@
+name "vibe-webview"
+license "Apache-2.0"
+description "Native webview 0.12 integration for vibe.d"
+targetType "library"
+dependency "vibe-d" version=">=0.10.7"
+libs "webview"
+targetName "vibe_webview"
+author "Ozan Nurettin Süel"
