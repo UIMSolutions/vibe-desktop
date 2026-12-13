@@ -10,7 +10,7 @@ import core.atomic : atomicLoad, atomicStore;
 import core.time : msecs;
 import core.sync.semaphore : Semaphore;
 import std.string : toStringz, fromStringz;
-import std.json : JSONValue, parseJSON;
+import std.json : JSONValue, JSONType, parseJSON;
 import std.conv : to;
 import vibe.vibe : HTTPServerSettings, HTTPServerRequest, HTTPServerResponse, listenHTTP, runEventLoop, exitEventLoop, setTimer;
 
@@ -87,6 +87,8 @@ void runDesktop(string title, ushort port,
     DesktopSettings settings;
     settings.title = title;
     settings.port = port;
+    settings.width = 1024;
+    settings.height = 768;
     settings.debugMode = debugMode;
     runDesktopImpl(settings, handler, null, configure);
 }
@@ -163,7 +165,12 @@ struct DesktopSettings {
         if ("width" in data.object) result.width = data["width"].integer.to!int;
         if ("height" in data.object) result.height = data["height"].integer.to!int;
         if ("port" in data.object) result.port = data["port"].integer.to!ushort;
-        if ("debugMode" in data.object) result.debugMode = data["debugMode"].boolean;
+        if ("debugMode" in data.object) {
+            auto kind = data["debugMode"].type;
+            if (kind != JSONType.true_ && kind != JSONType.false_)
+                throw new Exception("debugMode must be boolean");
+            result.debugMode = kind == JSONType.true_;
+        }
         result.validate();
         return result;
     }
@@ -193,11 +200,12 @@ final class DesktopApplication {
         if (started || handler is null) throw new Exception("Invalid binding registration");
         bindings ~= (WebView view) { view.bindAsync(name, handler); };
     }
-    void run() {
+    void run(void delegate(WebView) configure = null) {
         if (started) throw new Exception("DesktopApplication is single-use");
         started = true;
         runDesktopImpl(options, null, factory, (WebView view) {
-            foreach (configure; bindings) configure(view);
+            foreach (registration; bindings) registration(view);
+            if (configure !is null) configure(view);
         });
     }
 }
