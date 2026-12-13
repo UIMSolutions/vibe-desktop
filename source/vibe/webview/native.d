@@ -1,4 +1,5 @@
 module vibe.webview.native;
+package enum WEBVIEW_HINT_NONE = 0;
 extern(C) nothrow @nogc {
     alias Handle = void*;
     Handle webview_create(int debugMode, void* window);
