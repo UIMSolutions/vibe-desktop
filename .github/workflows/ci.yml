@@ -87,3 +87,8 @@ jobs:
         run: |
           dub build --compiler=ldc2
           timeout --kill-after=10s 60s xvfb-run -a dbus-run-session -- dub run --compiler=ldc2
+      - name: GUI dispatcher integration
+        working-directory: tests/dispatcher
+        run: |
+          dub build --compiler=ldc2
+          timeout --kill-after=10s 60s xvfb-run -a dbus-run-session -- dub run --compiler=ldc2
