@@ -38,14 +38,19 @@ jobs:
             std::printf("WEBVIEW_HINT_NONE=%d\n", int(WEBVIEW_HINT_NONE));
             static_assert(WEBVIEW_HINT_NONE == 0, "D binding size hint mismatch");
             auto w = webview_create(0, nullptr);
-            if (!w) return 1;
+            if (!w) { std::fprintf(stderr, "webview_create failed\n"); return 1; }
             auto rc = webview_set_size(w, 1024, 768, WEBVIEW_HINT_NONE);
             std::printf("native set_size result=%d\n", int(rc));
             webview_destroy(w);
             return rc == 0 ? 0 : 1;
           }
           EOF
-          g++ -std=c++11 "$RUNNER_TEMP/probe.cc" -I"$RUNNER_TEMP/webview/core/include" -L"$RUNNER_TEMP/webview-lib" -lwebview -o "$RUNNER_TEMP/probe"
+          g++ -std=c++11 -DWEBVIEW_SHARED "$RUNNER_TEMP/probe.cc" \
+            -I"$RUNNER_TEMP/webview/core/include" \
+            $(pkg-config --cflags gtk+-3.0 webkit2gtk-4.1) \
+            -L"$RUNNER_TEMP/webview-lib" -lwebview \
+            $(pkg-config --libs gtk+-3.0 webkit2gtk-4.1) -ldl \
+            -o "$RUNNER_TEMP/probe"
           timeout 30s xvfb-run -a dbus-run-session -- "$RUNNER_TEMP/probe"
       - name: Build library
         run: dub build --compiler=ldc2
