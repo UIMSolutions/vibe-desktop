@@ -1,6 +1,7 @@
 module vibe.webview;
 import vibe.webview.native;
 import vibe.webview.queue;
+import vibe.webview.security;
 import vibe.http.router : URLRouter;
 import std.file : readText;
 public alias AsyncHandler = JSONValue function(JSONValue);
@@ -90,6 +91,7 @@ void runDesktop(string title, ushort port,
     settings.width = 1024;
     settings.height = 768;
     settings.debugMode = debugMode;
+    settings.protectedMode = false;
     runDesktopImpl(settings, handler, null, configure);
 }
 
@@ -97,6 +99,8 @@ private void runDesktopImpl(DesktopSettings options,
     void function(HTTPServerRequest, HTTPServerResponse) handler,
     RouterFactory factory, void delegate(WebView) configure) {
     options.validate();
+    auto token = options.protectedMode ? newSessionToken() : "";
+    auto policy = RequestPolicy("127.0.0.1:" ~ options.port.to!string, token);
     auto view = new WebView(options.debugMode);
     scope(exit) view.close();
     auto requests = new Mailbox!AsyncRequest;
@@ -113,7 +117,25 @@ private void runDesktopImpl(DesktopSettings options,
             settings.bindAddresses = ["127.0.0.1"];
             auto router = factory is null ? null : factory();
             if (factory !is null && router is null) throw new Exception("Router factory returned null");
-            auto listener = factory is null ? listenHTTP(settings, handler) : listenHTTP(settings, router);
+            auto listener = options.protectedMode
+                ? listenHTTP(settings, (HTTPServerRequest req, HTTPServerResponse res) {
+                    res.headers["Content-Security-Policy"] = desktopCsp;
+                    res.headers["Cache-Control"] = "no-store";
+                    res.headers["Referrer-Policy"] = "no-referrer";
+                    res.headers["X-Content-Type-Options"] = "nosniff";
+                    res.headers["X-Frame-Options"] = "DENY";
+                    auto status = policy.validate(req.headers.get("Host", ""),
+                        req.headers.get("Origin", ""), req.method.to!string,
+                        req.headers.get("X-Desktop-Token", ""),
+                        req.headers.get("Upgrade", ""), req.path.to!string);
+                    if (status != 200) {
+                        res.statusCode = status;
+                        res.writeBody("Request denied", "text/plain");
+                        return;
+                    }
+                    router.handleRequest(req, res);
+                })
+                : (factory is null ? listenHTTP(settings, handler) : listenHTTP(settings, router));
             scope(exit) listener.stopListening();
             auto timer = setTimer(20.msecs, {
                 if (atomicLoad(stop)) { exitEventLoop(false); return; }
@@ -141,7 +163,7 @@ private void runDesktopImpl(DesktopSettings options,
     view.title(options.title);
     view.size(options.width, options.height);
     if (configure) configure(view);
-    view.navigate("http://127.0.0.1:" ~ options.port.to!string ~ "/");
+    view.navigate(policy.origin() ~ "/" ~ (options.protectedMode ? "#" ~ token : ""));
     view.run();
 }
 
@@ -152,10 +174,12 @@ struct DesktopSettings {
     int height = 800;
     ushort port = 18765;
     bool debugMode = false;
+    bool protectedMode = true;
 
     void validate() const {
         if (!title.length || width <= 0 || height <= 0 || port == 0)
             throw new Exception("Invalid desktop settings");
+        if (protectedMode && debugMode) throw new Exception("Debugging forbidden in protected mode");
     }
 
     static DesktopSettings fromFile(string path) {
@@ -170,6 +194,12 @@ struct DesktopSettings {
             if (kind != JSONType.true_ && kind != JSONType.false_)
                 throw new Exception("debugMode must be boolean");
             result.debugMode = kind == JSONType.true_;
+        }
+        if ("protectedMode" in data.object) {
+            auto kind = data["protectedMode"].type;
+            if (kind != JSONType.true_ && kind != JSONType.false_)
+                throw new Exception("protectedMode must be boolean");
+            result.protectedMode = kind == JSONType.true_;
         }
         result.validate();
         return result;
@@ -193,15 +223,17 @@ final class DesktopApplication {
         this.factory = factory;
     }
     void bind(string name, JSONValue delegate(JSONValue) handler) {
-        if (started || handler is null) throw new Exception("Invalid binding registration");
+        if (options.protectedMode || started || handler is null) throw new Exception("Invalid binding registration");
         bindings ~= (WebView view) { view.bind(name, handler); };
     }
     void bindAsync(string name, AsyncHandler handler) {
-        if (started || handler is null) throw new Exception("Invalid binding registration");
+        if (options.protectedMode || started || handler is null) throw new Exception("Invalid binding registration");
         bindings ~= (WebView view) { view.bindAsync(name, handler); };
     }
     void run(void delegate(WebView) configure = null) {
         if (started) throw new Exception("DesktopApplication is single-use");
+        if (options.protectedMode && configure !is null)
+            throw new Exception("GUI configure hook forbidden in protected mode");
         started = true;
         runDesktopImpl(options, null, factory, (WebView view) {
             foreach (registration; bindings) registration(view);
