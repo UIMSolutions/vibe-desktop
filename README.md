@@ -1,4 +1,4 @@
-# vibe-webview 0.1.0 (prototype)
+# vibe-webview 0.2.0 (development prototype)
 DUB library targeting vibe.d >= 0.10.7 and the webview C ABI 0.12.0.
 
 ## Build (Linux first)
@@ -17,8 +17,7 @@ GUI runs on process main thread. HTTP server runs on a dedicated D thread with
 its own vibe event loop. Startup semaphore prevents navigation before listen;
 atomic stop flag and periodic timer request shutdown on the backend thread.
 The JSON bridge runs synchronously on the GUI thread: only short operations.
-Use same-origin REST/WebSocket for backend work. The native ABI exposes dispatch,
-but managed cross-thread dispatch and asynchronous bridge are not yet implemented.
+Use same-origin REST/WebSocket for backend work. Async handlers can be registered via `view.bindAsync(name, &handler)` inside the runDesktop configure callback. Handlers are plain D function pointers taking and returning JSONValue. The bounded mailbox holds up to 256 queued requests; the backend polls every 20 ms and resolves JavaScript promises using webview_return. Handlers must finish cooperatively; blocking handlers can delay shutdown. Managed generic GUI dispatch remains future work. Pending requests are discarded when the window closes. Native handle destruction occurs after backend join.
 
 ## Security and limitations
 Development prototype only. Loopback is not authentication. Before deployment,
