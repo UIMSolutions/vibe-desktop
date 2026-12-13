@@ -1,5 +1,8 @@
 module vibe.webview;
 import vibe.webview.native;
+import vibe.webview.queue;
+public alias AsyncHandler = JSONValue function(JSONValue);
+private struct AsyncRequest { string id; string args; AsyncHandler handler; }
 import core.thread : Thread;
 import core.atomic : atomicLoad, atomicStore;
 import core.time : msecs;
@@ -16,29 +19,50 @@ private void check(int result) {
 // All methods except native dispatch/terminate must be called on GUI thread.
 final class WebView {
     private Handle handle;
+    private Mailbox!AsyncRequest requests;
+    private Thread owner;
+    private void checkOwner() { if (Thread.getThis() !is owner) throw new Exception("GUI thread required"); }
     private alias Handler = JSONValue delegate(JSONValue);
-    private final class Binding { Handler handler; Handle view; }
+    private final class Binding { Handler handler; AsyncHandler asyncHandler; Handle view; Mailbox!AsyncRequest requests; }
     private Binding[string] bindings;
     this(bool debugMode = false) {
+        owner = Thread.getThis();
         handle = webview_create(debugMode ? 1 : 0, null);
         if (!handle) throw new Exception("Cannot create webview");
     }
-    void close() { if (handle) { check(webview_destroy(handle)); handle = null; bindings = null; } }
-    void title(string value) { check(webview_set_title(handle, value.toStringz)); }
-    void size(int width, int height) { check(webview_set_size(handle, width, height, 0)); }
-    void navigate(string url) { check(webview_navigate(handle, url.toStringz)); }
-    void html(string value) { check(webview_set_html(handle, value.toStringz)); }
-    void eval(string js) { check(webview_eval(handle, js.toStringz)); }
-    void run() { check(webview_run(handle)); }
+    void close() { checkOwner(); if (handle) { check(webview_destroy(handle)); handle = null; bindings = null; } }
+    void title(string value) { checkOwner(); check(webview_set_title(handle, value.toStringz)); }
+    void size(int width, int height) { checkOwner(); check(webview_set_size(handle, width, height, 0)); }
+    void navigate(string url) { checkOwner(); check(webview_navigate(handle, url.toStringz)); }
+    void html(string value) { checkOwner(); check(webview_set_html(handle, value.toStringz)); }
+    void eval(string js) { checkOwner(); check(webview_eval(handle, js.toStringz)); }
+    void run() { checkOwner(); check(webview_run(handle)); }
     void bind(string name, Handler handler) {
+        checkOwner();
         if (name in bindings) throw new Exception("Duplicate binding");
         auto b = new Binding; b.handler = handler; b.view = handle;
-        bindings[name] = b;
         check(webview_bind(handle, name.toStringz, &bridge, cast(void*) b));
+        bindings[name] = b;
+    }
+    void bindAsync(string name, AsyncHandler handler) {
+        checkOwner();
+        if (requests is null) throw new Exception("Async bindings require runDesktop");
+        if (handler is null || name in bindings) throw new Exception("Invalid binding");
+        auto b = new Binding;
+        b.asyncHandler = handler;
+        b.view = handle;
+        b.requests = requests;
+        check(webview_bind(handle, name.toStringz, &bridge, cast(void*) b));
+        bindings[name] = b;
     }
     private static extern(C) void bridge(const(char)* id, const(char)* args, void* context) nothrow {
         auto b = cast(Binding) context;
         try {
+            if (b.asyncHandler !is null) {
+                if (!b.requests.push(AsyncRequest(id.fromStringz.idup, args.fromStringz.idup, b.asyncHandler)))
+                    webview_return(b.view, id, 1, "\"Backend queue unavailable\"".ptr);
+                return;
+            }
             auto result = b.handler(parseJSON(args.fromStringz.idup));
             webview_return(b.view, id, 0, result.toString.toStringz);
         } catch (Throwable) {
@@ -51,6 +75,11 @@ final class WebView {
 void runDesktop(string title, ushort port,
     void function(HTTPServerRequest, HTTPServerResponse) handler,
     void delegate(WebView) configure = null, bool debugMode = false) {
+    auto view = new WebView(debugMode);
+    scope(exit) view.close();
+    auto requests = new Mailbox!AsyncRequest;
+    view.requests = requests;
+    auto nativeHandle = view.handle;
     shared bool stop = false;
     auto ready = new Semaphore;
     string startupError;
@@ -61,7 +90,18 @@ void runDesktop(string title, ushort port,
             settings.port = port;
             settings.bindAddresses = ["127.0.0.1"];
             auto listener = listenHTTP(settings, handler);
-            auto timer = setTimer(50.msecs, { if (atomicLoad(stop)) exitEventLoop(false); }, true);
+            auto timer = setTimer(20.msecs, {
+                if (atomicLoad(stop)) { exitEventLoop(false); return; }
+                foreach (job; requests.drain()) {
+                    if (atomicLoad(stop)) break;
+                    try {
+                        auto result = job.handler(parseJSON(job.args));
+                        webview_return(nativeHandle, job.id.toStringz, 0, result.toString.toStringz);
+                    } catch (Exception) {
+                        webview_return(nativeHandle, job.id.toStringz, 1, "\"Native operation failed\"".ptr);
+                    }
+                }
+            }, true);
             ready.notify();
             signaled = true;
             runEventLoop();
@@ -70,11 +110,9 @@ void runDesktop(string title, ushort port,
         }
     });
     worker.start();
-    scope(exit) { atomicStore(stop, true); worker.join(); }
+    scope(exit) { requests.close(); atomicStore(stop, true); worker.join(); }
     ready.wait();
     if (startupError.length) throw new Exception(startupError);
-    auto view = new WebView(debugMode);
-    scope(exit) view.close();
     view.title(title);
     view.size(1024, 768);
     if (configure) configure(view);
