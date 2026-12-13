@@ -27,3 +27,14 @@ Native navigation restrictions, protection from hostile local processes,
 response-header override prevention, and end-to-end security tests are still
 open. Do not use for sensitive production workloads. The existing GUI test
 explicitly selects compatibility mode; policy unit tests run in dub test.
+
+## Linux native navigation guard
+
+Build native/linux/navigation.cpp into the patched libwebview.so, using the
+same WebKitGTK compiler and linker flags as the CI workflow. The D library
+requires the exported vibe_webview_restrict_navigation symbol on Linux.
+Protected mode installs a WebKitGTK decide-policy hook before navigation;
+only the configured numeric loopback origin is allowed and new window actions
+are denied. Compatibility mode does not install the policy. This is not a
+network sandbox and does not replace CSP, authentication or OS isolation.
+The new integration checks must pass before this feature is considered verified.
