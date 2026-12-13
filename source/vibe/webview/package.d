@@ -37,6 +37,8 @@ final class WebView {
     void html(string value) { checkOwner(); check(webview_set_html(handle, value.toStringz)); }
     void eval(string js) { checkOwner(); check(webview_eval(handle, js.toStringz)); }
     void run() { checkOwner(); check(webview_run(handle)); }
+    /// Leave the GUI event loop without destroying the native handle.
+    void terminate() { checkOwner(); check(webview_terminate(handle)); }
     void bind(string name, Handler handler) {
         checkOwner();
         if (name in bindings) throw new Exception("Duplicate binding");
