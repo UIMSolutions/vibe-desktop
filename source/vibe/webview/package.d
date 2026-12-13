@@ -35,7 +35,8 @@ final class WebView {
     void size(int width, int height) {
         checkOwner();
         if (width <= 0 || height <= 0) throw new Exception("Invalid window dimensions");
-        check(webview_set_size(handle, width, height, WEBVIEW_HINT_NONE()));
+        auto rc = webview_set_size(handle, width, height, WEBVIEW_HINT_NONE);
+        if (rc != 0) throw new Exception("webview_set_size failed: " ~ rc.to!string);
     }
     void navigate(string url) { checkOwner(); check(webview_navigate(handle, url.toStringz)); }
     void html(string value) { checkOwner(); check(webview_set_html(handle, value.toStringz)); }
