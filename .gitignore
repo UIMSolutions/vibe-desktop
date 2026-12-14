@@ -3,3 +3,6 @@
 libvibe_webview.a
 vibe-webview-test-library
 examples/hello/hello-vibe-webview
+examples/hexagonal-application/dub.selections.json
+examples/offline-application/dub.selections.json
+examples/tabler-dashboard/dub.selections.json
