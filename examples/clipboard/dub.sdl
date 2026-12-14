@@ -1,0 +1,3 @@
+name "vibe-webview-example-clipboard"
+targetType "executable"
+dependency "vibe-webview" path="../.."
