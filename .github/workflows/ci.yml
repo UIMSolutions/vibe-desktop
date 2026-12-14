@@ -74,9 +74,12 @@ jobs:
         run: dub build --compiler=ldc2
       - name: Build business desktop examples
         run: |
-          for example in standalone protected-rest clipboard dispatcher tabler-dashboard product-management sqlite-notes offline-application websocket-monitor master-detail transport-management hexagonal-application; do
+          for example in standalone protected-rest clipboard dispatcher tabler-dashboard product-management sqlite-notes offline-application websocket-monitor master-detail transport-management hexagonal-application neko-desktop; do
             (cd "examples/$example" && dub build --compiler=ldc2) || exit 1
           done
+      - name: Neko reference domain and SQLite tests
+        working-directory: examples/neko-desktop
+        run: dub test --compiler=ldc2
       - name: GUI integration test
         working-directory: tests/gui
         run: |
