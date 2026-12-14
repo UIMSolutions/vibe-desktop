@@ -1,6 +1,7 @@
 module app;
 import vibe.webview;
 import vibe.webview.resources;
+mixin(import("embedded_assets.inc"));
 import vibe.vibe;
 import vibe.http.router : URLRouter;
 import domain.product;
@@ -15,8 +16,7 @@ URLRouter createRouter() {
     auto catalog=new Catalog(repository);
     auto router=new URLRouter;
     auto resources = new ResourceRegistry;
-    resources.addText("/", import("index.html"));
-    resources.addText("/app.js", import("app.js"));
+    registerEmbeddedResources(resources);
     resources.addText("/style.css", css);
     mountResources(router, resources);
     router.get("/api/products",(HTTPServerRequest req, HTTPServerResponse res){
