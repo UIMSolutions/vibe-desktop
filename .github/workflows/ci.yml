@@ -34,7 +34,7 @@ jobs:
           PY
           mkdir -p "$RUNNER_TEMP/webview-lib"
           g++ -shared -fPIC -O2 -std=c++11 -DWEBVIEW_BUILD_SHARED \
-            "$RUNNER_TEMP/webview/core/src/webview.cc" native/linux/navigation.cpp \
+            "$RUNNER_TEMP/webview/core/src/webview.cc" native/linux/navigation.cpp native/linux/clipboard.cpp \
             -I"$RUNNER_TEMP/webview/core/include" \
             $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -ldl \
             -o "$RUNNER_TEMP/webview-lib/libwebview.so"
@@ -82,3 +82,13 @@ jobs:
         run: |
           dub build --compiler=ldc2
           python3 test_runner.py
+      - name: Native clipboard integration
+        working-directory: tests/clipboard
+        run: |
+          dub build --compiler=ldc2
+          timeout --kill-after=10s 60s xvfb-run -a dbus-run-session -- dub run --compiler=ldc2
+      - name: GUI dispatcher integration
+        working-directory: tests/dispatcher
+        run: |
+          dub build --compiler=ldc2
+          timeout --kill-after=10s 60s xvfb-run -a dbus-run-session -- dub run --compiler=ldc2
