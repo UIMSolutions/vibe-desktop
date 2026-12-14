@@ -34,7 +34,7 @@ jobs:
           PY
           mkdir -p "$RUNNER_TEMP/webview-lib"
           g++ -shared -fPIC -O2 -std=c++11 -DWEBVIEW_BUILD_SHARED \
-            "$RUNNER_TEMP/webview/core/src/webview.cc" native/linux/navigation.cpp native/linux/clipboard.cpp \
+            "$RUNNER_TEMP/webview/core/src/webview.cc" native/linux/navigation.cpp \
             -I"$RUNNER_TEMP/webview/core/include" \
             $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -ldl \
             -o "$RUNNER_TEMP/webview-lib/libwebview.so"

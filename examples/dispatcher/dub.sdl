@@ -1,0 +1,3 @@
+name "vibe-webview-example-dispatcher"
+targetType "executable"
+dependency "vibe-webview" path="../.."

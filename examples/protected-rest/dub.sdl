@@ -1,0 +1,3 @@
+name "vibe-webview-example-protected-rest"
+targetType "executable"
+dependency "vibe-webview" path="../.."
