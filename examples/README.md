@@ -1,9 +1,9 @@
 # Desktop examples
 
-All examples are independent DUB packages. Use LDC and the custom Linux
-libwebview.so built with the upstream GTK sizing fix, navigation.cpp and
-clipboard.cpp (see the repository CI workflow). Set LIBRARY_PATH and
-LD_LIBRARY_PATH to the directory containing that library if needed.
+All examples are independent DUB packages. On Linux, DUB automatically builds
+and links the private native Webview archive. Install the system dependencies
+listed in the root README; no custom shared library or linker environment
+variables are needed.
 
 | Example | Demonstrates | Security mode |
 | --- | --- | --- |
@@ -12,19 +12,26 @@ LD_LIBRARY_PATH to the directory containing that library if needed.
 | protected-rest | Product catalog, session token, rejected unauthenticated API call | Protected |
 | clipboard | Native GTK clipboard read/write with explicit capabilities | Trusted local HTML |
 | dispatcher | Worker enqueue and manual GUI-thread pumping | Trusted local HTML |
+| tabler-dashboard | Local Tabler CSS and protected metrics API | Protected |
+| product-management | In-memory product CRUD | Protected |
+| sqlite-notes | Local SQLite persistence | Trusted local HTML |
+| offline-application | Local text file | Trusted local HTML |
+| websocket-monitor | WebSocket echo | Compatibility |
+| master-detail | Product list and details | Trusted local HTML |
+| transport-management | Simulated workflow | Protected |
+| hexagonal-application | Domain and repository ports | Protected |
+| neko-desktop | Tabler, SQLite and hexagonal product CRUD | Protected |
 
 Run from the repository root, for example:
 
     cd examples/protected-rest
     dub run --compiler=ldc2
 
-The protected example uses port 18768, the hello example 18765. Only the
-protected example uses the HTTP security middleware and native navigation
-guard. The other native bridge examples must never load untrusted content
+The protected example uses port 18768, the hello example 18765. All examples marked Protected use the HTTP security middleware and native navigation guard. The other native bridge examples must never load untrusted content
 or navigate to remote pages. The dispatcher example is intentionally manual:
 automatic event-loop scheduling and async result futures are not implemented.
 The clipboard example is Linux-specific; it reads/writes the actual desktop
-clipboard. The examples use in-memory demonstration data, not a database.
+clipboard. SQLite Notes and Neko Desktop persist local data; other examples use memory or a local text file. See [business examples](business-examples.md) and [Neko Desktop](neko-desktop/README.md) for dependencies.
 The protected token lives only in memory after removing the URL fragment;
 restart the application after a page reload.
 
