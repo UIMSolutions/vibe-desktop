@@ -1,7 +1,7 @@
 module vibe.webview.resources.mime;
 
 import std.path : extension;
-import std.ascii : toLower;
+import std.string : toLower;
 
 string resourceMime(string path) {
     switch (path.extension.toLower()) {
