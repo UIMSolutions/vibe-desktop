@@ -1,0 +1,1 @@
+const token=location.hash.slice(1);history.replaceState(null,"","/");fetch("/api/metrics",{headers:{"X-Desktop-Token":token}}).then(r=>{if(!r.ok)throw Error("Session rejected");return r.json()}).then(data=>{for(const key of ["products","orders","transports"])document.getElementById(key).textContent=data[key]}).catch(e=>document.getElementById("status").textContent=String(e));

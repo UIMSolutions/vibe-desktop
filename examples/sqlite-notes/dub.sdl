@@ -1,0 +1,5 @@
+name "vibe-webview-example-sqlite-notes"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets"
+libs "sqlite3"
