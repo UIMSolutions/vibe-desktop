@@ -12,7 +12,7 @@ URLRouter createRouter() {
     router.get("/",(req,res){res.writeBody(import("index.html"),"text/html; charset=utf-8");});
     router.get("/app.js",(req,res){res.writeBody(import("app.js"),"application/javascript");});
     router.get("/style.css",(req,res){res.writeBody(import("style.css"),"text/css");});
-    router.get("/api/tasks",(req,res){
+    router.get("/api/tasks",(HTTPServerRequest req, HTTPServerResponse res){
         JSONValue[] items;
         foreach(task;service.list()) items~=JSONValue(["id":JSONValue(task.id),"title":JSONValue(task.title)]);
         res.writeBody(JSONValue(items).toString(),"application/json");

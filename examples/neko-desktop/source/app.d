@@ -6,7 +6,7 @@ import domain.product;
 import application.catalog;
 import adapters.sqlite;
 import std.json : JSONValue;
-import std.conv : to;
+import std.conv : to, ConvException;
 import std.file : readText;
 
 URLRouter createRouter() {
@@ -17,7 +17,7 @@ URLRouter createRouter() {
     router.get("/",(req,res){res.writeBody(import("index.html"),"text/html; charset=utf-8");});
     router.get("/app.js",(req,res){res.writeBody(import("app.js"),"application/javascript");});
     router.get("/style.css",(req,res){res.writeBody(css,"text/css");});
-    router.get("/api/products",(req,res){
+    router.get("/api/products",(HTTPServerRequest req, HTTPServerResponse res){
         JSONValue[] rows;
         foreach(p;catalog.list()) rows~=JSONValue(["id":JSONValue(p.id.to!string),"number":JSONValue(p.number),"name":JSONValue(p.name),"stock":JSONValue(p.stock)]);
         res.writeBody(JSONValue(rows).toString(),"application/json");
@@ -30,7 +30,7 @@ URLRouter createRouter() {
             res.writeBody(res.statusCode==404?"Not found":"Saved","text/plain");
         } catch(DuplicateProduct) { res.statusCode=409;res.writeBody("Duplicate product number","text/plain"); }
           catch(InvalidProduct) { res.statusCode=400;res.writeBody("Invalid product","text/plain"); }
-          catch(std.conv.ConvException) { res.statusCode=400;res.writeBody("Invalid number","text/plain"); }
+          catch(ConvException) { res.statusCode=400;res.writeBody("Invalid number","text/plain"); }
           catch(Exception) { res.statusCode=500;res.writeBody("Save failed","text/plain"); }
     });
     router.post("/api/delete",(HTTPServerRequest req,HTTPServerResponse res){
