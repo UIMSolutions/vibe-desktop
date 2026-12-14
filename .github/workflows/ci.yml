@@ -24,6 +24,7 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/probe.cc" <<'EOF'
           #define WEBVIEW_HEADER
+          #define WEBVIEW_STATIC
           #include <webview/webview.h>
           #include <cstdio>
           int main() {
