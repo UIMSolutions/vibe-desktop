@@ -1,4 +1,4 @@
-# vibe-webview 0.5.0 (development prototype)
+# vibe-webview 0.5.0 (Linux release candidate)
 DUB library targeting vibe.d >= 0.10.7 and the webview C ABI 0.12.0.
 
 ## Build (Linux first)
@@ -29,17 +29,24 @@ GUI runs on process main thread. HTTP server runs on a dedicated D thread with
 its own vibe event loop. Startup semaphore prevents navigation before listen;
 atomic stop flag and periodic timer request shutdown on the backend thread.
 The JSON bridge runs synchronously on the GUI thread: only short operations.
-Use same-origin REST/WebSocket for backend work. Async handlers can be registered via `view.bindAsync(name, &handler)` inside the runDesktop configure callback. Handlers are plain D function pointers taking and returning JSONValue. The bounded mailbox holds up to 256 queued requests; the backend polls every 20 ms and resolves JavaScript promises using webview_return. Handlers must finish cooperatively; blocking handlers can delay shutdown. Managed generic GUI dispatch remains future work. Pending requests are discarded when the window closes. Native handle destruction occurs after backend join.
+Use same-origin REST/WebSocket for backend work. Async handlers can be registered via `view.bindAsync(name, &handler)` inside the runDesktop configure callback. Handlers are plain D function pointers taking and returning JSONValue. The bounded mailbox holds up to 256 queued requests; the backend polls every 20 ms and resolves JavaScript promises using webview_return. Handlers must finish cooperatively; blocking handlers can delay shutdown. A bounded manual GUI dispatcher is available; automatic scheduling and result futures remain future work. Pending requests are discarded when the window closes. Native handle destruction occurs after backend join.
 
 ## Security and limitations
-Development prototype only. Loopback is not authentication. Before deployment,
-implement per-session authentication, Host/Origin checks, CSRF protection,
-trusted navigation restrictions, and authenticated WebSocket upgrades. Never
-navigate untrusted pages while native bindings are active. Fixed port is an
-example, choose an unused port. Do not share thread-local application objects
-between GUI and backend. Runtime backend failure propagation and bounded shutdown
-are not implemented. WebSocket support is provided by vibe.d, not demonstrated.
-Linux CI verified 0.2.0 with the patched native library. The new 0.3.0 API requires its own CI verification. Compatibility is a target, not a certification.
+
+DesktopApplication defaults to protected mode on Linux: per-session token,
+Host/Origin checks, restrictive CSP, native navigation guard and no native
+JavaScript bindings or WebSocket upgrades. See [protected mode](docs/protected-mode.md).
+Trusted embedded HTML and compatibility mode do not provide this protection;
+never load untrusted pages with native bindings. Protected mode is not an OS
+sandbox or a defense against hostile local processes. Authenticated WebSocket
+upgrades, bounded shutdown and runtime backend failure propagation remain open.
+Choose an unused loopback port and avoid sharing thread-local objects.
+
+Linux CI run [190](https://github.com/UIMSolutions/vibe-webview/actions/runs/49354947348)
+passed DMD and LDC unit tests, downstream builds, all 14 example builds,
+Neko domain/SQLite tests and GUI, protected HTTP/browser, clipboard and
+dispatcher integration tests. This is not a production security certification;
+Windows/macOS and interactive runtime tests for every example remain unverified.
 
 ## DesktopApplication (0.3.0)
 
@@ -62,10 +69,10 @@ void main() {
 }
 ```
 
-The factory executes on the backend thread. Bindings and the optional run callback execute on the GUI thread. Settings may also be loaded from a JSON file using DesktopSettings.fromFile. The previous runDesktop API remains available.
+The factory executes on the backend thread. In compatibility mode, bindings and the optional run callback execute on the GUI thread. Settings may also be loaded from a JSON file using DesktopSettings.fromFile. The previous runDesktop API remains available.
 
 **Linux dependency:** The native build hook applies the guarded Webview 0.12.0 GTK sizing correction automatically.
 
 ## Examples
 
-See [examples/README.md](examples/README.md) for standalone calculator, protected REST product catalog, native clipboard, manual GUI dispatcher and the original hello example.
+See [examples/README.md](examples/README.md) for the complete 14-example catalog, including [Neko Desktop](examples/neko-desktop/README.md). See [CHANGELOG.md](CHANGELOG.md) for release changes.
