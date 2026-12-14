@@ -1,0 +1,4 @@
+name "vibe-webview-example-product-management"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets"
