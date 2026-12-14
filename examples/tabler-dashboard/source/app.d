@@ -1,13 +1,16 @@
 module app;
 import vibe.webview;
+import vibe.webview.resources;
 import vibe.vibe;
 import vibe.http.router : URLRouter;
 URLRouter createRouter(){
     enum css = import("tabler.min.css");
     auto router=new URLRouter;
-    router.get("/",(req,res){res.writeBody(import("index.html"),"text/html; charset=utf-8");});
-    router.get("/style.css",(req,res){res.writeBody(css,"text/css");});
-    router.get("/app.js",(req,res){res.writeBody(import("app.js"),"application/javascript");});
+    auto resources = new ResourceRegistry;
+    resources.addText("/", import("index.html"));
+    resources.addText("/app.js", import("app.js"));
+    resources.addText("/style.css", css);
+    mountResources(router, resources);
     router.get("/api/metrics",(req,res){res.writeBody(`{"products":128,"orders":24,"transports":7}`,"application/json");});
     return router;
 }
