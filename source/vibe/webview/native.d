@@ -2,6 +2,12 @@ module vibe.webview.native;
 package enum WEBVIEW_HINT_NONE = 0;
 extern(C) nothrow @nogc {
     alias Handle = void*;
+    version (linux) {
+        int vibe_webview_clipboard_read(char** result);
+        int vibe_webview_clipboard_write(const(char)* text, size_t length);
+        void vibe_webview_clipboard_free(char* text);
+    }
+    version (linux) int vibe_webview_restrict_navigation(Handle w, ushort port);
     Handle webview_create(int debugMode, void* window);
     int webview_destroy(Handle w);
     int webview_run(Handle w);

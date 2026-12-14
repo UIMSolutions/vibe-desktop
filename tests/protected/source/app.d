@@ -28,6 +28,11 @@ URLRouter createRouter() {
         check(ok.headers.get("Cache-Control") === "no-store", "cache");
         check(typeof window.testNative === "undefined", "native binding");
         check((await fetch("/api/check", {method:"POST", headers})).status === 200, "same-origin POST");
+        const popup = window.open("http://127.0.0.1:18767/popup", "_blank");
+        if (popup) popup.close();
+        location.href = "http://127.0.0.1:18767/external";
+        await new Promise(resolve => setTimeout(resolve, 750));
+        check(location.origin === "http://127.0.0.1:18766", "external navigation");
         await fetch("/api/result", {method:"POST", headers, body:"pass"});
     } catch (e) {
         console.error(String(e));
