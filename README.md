@@ -1,4 +1,4 @@
-# vibe-webview 0.2.0 (development prototype)
+# vibe-webview 0.3.0 (development prototype)
 DUB library targeting vibe.d >= 0.10.7 and the webview C ABI 0.12.0.
 
 ## Build (Linux first)
@@ -27,5 +27,29 @@ navigate untrusted pages while native bindings are active. Fixed port is an
 example, choose an unused port. Do not share thread-local application objects
 between GUI and backend. Runtime backend failure propagation and bounded shutdown
 are not implemented. WebSocket support is provided by vibe.d, not demonstrated.
-No compiler, DUB or WebKit was available in the authoring environment; no build
-or runtime test was performed. Compatibility is a target, not a certification.
+Linux CI verified 0.2.0 with the patched native library. The new 0.3.0 API requires its own CI verification. Compatibility is a target, not a certification.
+
+## DesktopApplication (0.3.0)
+
+```d
+import vibe.webview;
+import vibe.http.router : URLRouter;
+
+URLRouter createRouter() {
+    auto router = new URLRouter;
+    router.get("/", (req, res) {
+        res.writeBody("<h1>Desktop application</h1>", "text/html");
+    });
+    return router;
+}
+void main() {
+    DesktopSettings settings;
+    settings.title = "My desktop application";
+    auto app = new DesktopApplication(settings, &createRouter);
+    app.run();
+}
+```
+
+The factory executes on the backend thread. Bindings and the optional run callback execute on the GUI thread. Settings may also be loaded from a JSON file using DesktopSettings.fromFile. The previous runDesktop API remains available.
+
+**Linux dependency:** Unpatched upstream Webview 0.12.0 has a GTK sizing return-code bug. Apply the exact guarded source correction from .github/workflows/ci.yml when building the shared library outside CI, or use a separately verified corrected upstream version. Do not suppress native error codes.

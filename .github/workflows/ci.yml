@@ -77,3 +77,8 @@ jobs:
         run: |
           dub build --compiler=ldc2
           timeout --kill-after=10s 90s xvfb-run -a dbus-run-session -- dub run --compiler=ldc2
+      - name: Protected mode browser and HTTP integration
+        working-directory: tests/protected
+        run: |
+          dub build --compiler=ldc2
+          python3 test_runner.py
