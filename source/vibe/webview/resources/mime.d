@@ -16,11 +16,22 @@ string resourceMime(string path) {
         case ".ico": return "image/x-icon";
         case ".woff": return "font/woff";
         case ".woff2": return "font/woff2";
+        case ".gltf": return "model/gltf+json";
+        case ".glb": return "model/gltf-binary";
+        case ".obj": return "model/obj";
+        case ".stl": return "model/stl";
+        case ".ktx2": return "image/ktx2";
+        case ".glsl": case ".vert": case ".frag": case ".wgsl": return "text/plain; charset=utf-8";
+        case ".geojson": return "application/geo+json";
+        case ".wasm": return "application/wasm";
         default: return "application/octet-stream";
     }
 }
 unittest {
     assert(resourceMime("/app.JS") == "application/javascript; charset=utf-8");
     assert(resourceMime("/assets/font.woff2") == "font/woff2");
+    assert(resourceMime("/part.GLB") == "model/gltf-binary");
+    assert(resourceMime("/map.geojson") == "application/geo+json");
+    assert(resourceMime("/decoder.wasm") == "application/wasm");
     assert(resourceMime("/unknown") == "application/octet-stream");
 }
