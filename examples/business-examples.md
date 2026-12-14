@@ -14,9 +14,10 @@ Linux native Webview integration is built automatically by DUB; see the root REA
 | transport-management | Simulated three-state business workflow | Protected |
 | hexagonal-application | Domain, application service, repository port and memory adapter | Protected |
 
-For Tabler, install the pinned MIT-licensed dependency from the example directory
-with `npm install --ignore-scripts` before running. CSS is served locally,
-not from a CDN. Internet is needed for dependency installation, not at runtime.
+For Tabler examples, install Node.js/npm for the first build. DUB automatically
+prepares the pinned MIT-licensed Tabler 1.0.0 CSS and embeds it in the executable.
+No manual npm install, node_modules directory or CDN is required at runtime.
+The first build needs internet access; cached assets can be reused offline.
 For SQLite install libsqlite3-dev on Debian/Ubuntu. The example creates
 notes.sqlite3 in the working directory. The offline example writes workspace.txt.
 Neither file is encrypted. Do not enter sensitive data into these prototypes.
