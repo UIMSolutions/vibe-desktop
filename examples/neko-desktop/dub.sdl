@@ -1,6 +1,7 @@
 name "vibe-webview-neko-desktop"
 targetType "executable"
 dependency "vibe-webview" path="../.."
-stringImportPaths "assets" ".dub/tabler"
+stringImportPaths "assets" ".dub/tabler" ".dub/resources"
 preGenerateCommands "sh \"$PACKAGE_DIR/../prepare-tabler.sh\" \"$PACKAGE_DIR\"" platform="linux"
 libs "sqlite3"
+preGenerateCommands "python3 \"$PACKAGE_DIR/../../tools/resource-compiler.py\" --root \"$PACKAGE_DIR/assets\" --output \"$PACKAGE_DIR/.dub/resources/embedded_assets.inc\" --manifest \"$PACKAGE_DIR/.dub/resources/manifest.json\" --mixin" platform="linux"
