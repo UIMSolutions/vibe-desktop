@@ -1,5 +1,6 @@
 module app;
 import vibe.webview;
+import vibe.webview.resources;
 import vibe.vibe;
 import vibe.http.router : URLRouter;
 import domain.product;
@@ -13,9 +14,11 @@ URLRouter createRouter() {
     auto repository=new SqliteProducts("neko-desktop.sqlite3");
     auto catalog=new Catalog(repository);
     auto router=new URLRouter;
-    router.get("/",(req,res){res.writeBody(import("index.html"),"text/html; charset=utf-8");});
-    router.get("/app.js",(req,res){res.writeBody(import("app.js"),"application/javascript");});
-    router.get("/style.css",(req,res){res.writeBody(css,"text/css");});
+    auto resources = new ResourceRegistry;
+    resources.addText("/", import("index.html"));
+    resources.addText("/app.js", import("app.js"));
+    resources.addText("/style.css", css);
+    mountResources(router, resources);
     router.get("/api/products",(HTTPServerRequest req, HTTPServerResponse res){
         JSONValue[] rows;
         foreach(p;catalog.list()) rows~=JSONValue(["id":JSONValue(p.id.to!string),"number":JSONValue(p.number),"name":JSONValue(p.name),"stock":JSONValue(p.stock)]);
