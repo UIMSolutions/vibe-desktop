@@ -1,5 +1,5 @@
 #define WEBVIEW_HEADER
-#define WEBVIEW_SHARED
+#define WEBVIEW_STATIC
 #include <webview/webview.h>
 #include <webkit2/webkit2.h>
 #include <string>
