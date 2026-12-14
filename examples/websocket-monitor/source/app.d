@@ -4,9 +4,13 @@ import vibe.vibe;
 import vibe.http.router : URLRouter;
 import vibe.http.websockets : WebSocket, handleWebSockets;
 
-void echo(WebSocket socket) {
-    auto message=socket.receiveText();
-    socket.send("Server received: "~message);
+void echo(scope WebSocket socket) @safe nothrow {
+    try {
+        auto message = socket.receiveText();
+        socket.send("Server received: " ~ message);
+    } catch (Exception e) {
+        logWarn("WebSocket echo failed: %s", e.msg);
+    }
 }
 URLRouter createRouter() {
     auto router=new URLRouter;
