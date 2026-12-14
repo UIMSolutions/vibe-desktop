@@ -1,1 +1,4 @@
 .yamlink/
+libvibe_webview.a
+vibe-webview-test-library
+examples/hello/hello-vibe-webview

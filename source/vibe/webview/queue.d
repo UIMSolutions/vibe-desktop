@@ -33,6 +33,7 @@ package final class Mailbox(T) {
         }
     }
 }
+///
 unittest {
     auto q = new Mailbox!int(2);
     assert(q.push(1));
