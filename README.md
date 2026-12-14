@@ -2,13 +2,24 @@
 DUB library targeting vibe.d >= 0.10.7 and the webview C ABI 0.12.0.
 
 ## Build (Linux first)
-Install LDC, DUB, CMake, C++ toolchain, GTK and WebKitGTK development packages
-appropriate for webview 0.12.0. Build the custom shared library from
-https://github.com/webview/webview/tree/0.12.0 using the GTK sizing patch and
-native/linux/navigation.cpp and native/linux/clipboard.cpp as shown in CI.
-The linker must find libwebview.so (or an equivalent linker alias to the upstream
-shared library); the runtime loader must also find it. The exact upstream library
-filename varies by build configuration. Windows/macOS linking is not validated.
+
+Install DUB, DMD or LDC, and the native development tools. On Debian/Ubuntu:
+
+    sudo apt install g++ git python3 util-linux pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libssl-dev zlib1g-dev
+
+    dub test --compiler=dmd
+    dub test --compiler=ldc2
+
+The Linux DUB pre-generation hook fetches Webview 0.12.0 into
+.dub/native-linux/webview on the first build, applies the guarded GTK sizing
+fix and compiles Webview, navigation and clipboard into
+.dub/native-linux/libvibe_webview_native.a. Subsequent builds reuse the archive
+when the sources and toolchain are unchanged. No system-installed libwebview,
+LIBRARY_PATH or LD_LIBRARY_PATH is needed. GTK/WebKitGTK remain system
+dependencies. Initial dependency resolution requires internet access; the
+native build can reuse a previously downloaded checkout offline.
+Linux native compilation currently targets the host architecture.
+Windows/macOS retain the external Webview linking path and are unverified.
 
     cd examples/hello
     dub run --compiler=ldc2
@@ -53,7 +64,7 @@ void main() {
 
 The factory executes on the backend thread. Bindings and the optional run callback execute on the GUI thread. Settings may also be loaded from a JSON file using DesktopSettings.fromFile. The previous runDesktop API remains available.
 
-**Linux dependency:** Unpatched upstream Webview 0.12.0 has a GTK sizing return-code bug. Apply the exact guarded source correction from .github/workflows/ci.yml when building the shared library outside CI, or use a separately verified corrected upstream version. Do not suppress native error codes.
+**Linux dependency:** The native build hook applies the guarded Webview 0.12.0 GTK sizing correction automatically.
 
 ## Examples
 
