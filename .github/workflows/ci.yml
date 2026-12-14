@@ -15,7 +15,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y ldc dub g++ pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libssl-dev zlib1g-dev xvfb xauth dbus-x11
+          sudo apt-get install -y ldc dub g++ pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libssl-dev zlib1g-dev libsqlite3-dev xvfb xauth dbus-x11
           ldc2 --version
           dub --version
       - name: Build webview 0.12.0
@@ -72,6 +72,11 @@ jobs:
       - name: Build example
         working-directory: examples/hello
         run: dub build --compiler=ldc2
+      - name: Build business desktop examples
+        run: |
+          for example in tabler-dashboard product-management sqlite-notes offline-application websocket-monitor master-detail transport-management hexagonal-application; do
+            (cd "examples/$example" && dub build --compiler=ldc2) || exit 1
+          done
       - name: GUI integration test
         working-directory: tests/gui
         run: |
