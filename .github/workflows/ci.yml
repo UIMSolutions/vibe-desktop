@@ -18,6 +18,8 @@ jobs:
           sudo apt-get install -y ldc dub g++ pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libssl-dev zlib1g-dev libsqlite3-dev xvfb xauth dbus-x11
           ldc2 --version
           dub --version
+      - name: Resource compiler unit tests
+        run: python3 tools/test-resource-compiler.py
       - name: Build library (native build via DUB)
         run: dub build --compiler=ldc2
       - name: Probe native Webview window sizing
