@@ -1,7 +1,7 @@
 # Business desktop examples
 
 Run from the individual example directory with `dub run --compiler=ldc2`.
-All require the custom native libwebview.so described in the root CI workflow.
+Linux native Webview integration is built automatically by DUB; see the root README.
 
 | Example | Functionality | Mode |
 | --- | --- | --- |
