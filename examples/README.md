@@ -38,3 +38,7 @@ restart the application after a page reload.
 CI compiles all packages. Separate GUI integration tests exercise the
 underlying features; the interactive examples themselves require manual
 runtime testing.
+
+Tabler Dashboard and Neko Desktop require Node.js/npm for the initial asset
+preparation, automatically invoked by DUB. Their CSS is embedded into the
+executable; no npm or node_modules is needed when running the built programs.

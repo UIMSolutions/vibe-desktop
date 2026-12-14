@@ -2,10 +2,8 @@ module app;
 import vibe.webview;
 import vibe.vibe;
 import vibe.http.router : URLRouter;
-import std.file : readText;
 URLRouter createRouter(){
-    // Read a locally installed, pinned Tabler stylesheet once at startup.
-    auto css=readText("node_modules/@tabler/core/dist/css/tabler.min.css");
+    enum css = import("tabler.min.css");
     auto router=new URLRouter;
     router.get("/",(req,res){res.writeBody(import("index.html"),"text/html; charset=utf-8");});
     router.get("/style.css",(req,res){res.writeBody(css,"text/css");});
