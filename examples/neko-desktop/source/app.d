@@ -7,10 +7,9 @@ import application.catalog;
 import adapters.sqlite;
 import std.json : JSONValue;
 import std.conv : to, ConvException;
-import std.file : readText;
 
 URLRouter createRouter() {
-    auto css=readText("node_modules/@tabler/core/dist/css/tabler.min.css");
+    enum css = import("tabler.min.css");
     auto repository=new SqliteProducts("neko-desktop.sqlite3");
     auto catalog=new Catalog(repository);
     auto router=new URLRouter;
