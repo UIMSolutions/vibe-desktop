@@ -17,7 +17,21 @@ URLRouter createRouter() {
 }
 ```
 
-DUB stringImportPaths must include the resource directories. The application explicitly registers each resource; automatic directory discovery and build-time manifest generation are future work.
+DUB stringImportPaths must include the resource directories. Explicit resource registration is supported, or generate registrations automatically using the Python 3.9+ resource compiler:
+
+```sh
+python3 tools/resource-compiler.py \
+    --root examples/tabler-dashboard/assets \
+    --output examples/tabler-dashboard/.dub/resources/embedded_assets.inc \
+    --manifest examples/tabler-dashboard/.dub/resources/manifest.json \
+    --mixin
+```
+
+With the asset root and generated directory in stringImportPaths, use `mixin(import("embedded_assets.inc"));` at module scope and call `registerEmbeddedResources(assets);` in the router factory. Without --mixin, the tool outputs a regular D module (set --module to its qualified name).
+
+The generator scans a dedicated trusted asset directory recursively, maps root index.html to /, rejects hidden entries, symlinks, invalid path segments and oversized bundles (32 MiB), and produces a deterministic sorted-by-file manifest with byte counts and SHA-256 fingerprints. Output and manifest must be outside the asset root. Only put intended UI assets in that directory. Manifest fingerprints describe files at generation time, not an independently signed integrity guarantee. Keep assets unchanged during the build.
+
+Both Tabler examples automatically invoke this generator via DUB preGenerateCommands for their application asset directories. The separately downloaded and pinned vendor CSS is still registered explicitly as /style.css; this avoids ambiguous import paths and preserves the existing bootstrap URL.
 
 The registry accepts binary and text data, copies mutable input, assigns MIME types, computes SHA-256 digests and exposes a sorted manifest. Digests are informational fingerprints of registered bytes, not signatures or comparisons against an independent trusted manifest. Duplicate, noncanonical and pattern-like routes are rejected. Mount before serving on the backend thread; mounting seals the registry.
 
