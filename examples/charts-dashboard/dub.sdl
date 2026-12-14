@@ -1,0 +1,5 @@
+name "vibe-webview-charts-dashboard"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets" ".dub/charts"
+preGenerateCommands "sh \"$PACKAGE_DIR/prepare.sh\"" platform="linux"
