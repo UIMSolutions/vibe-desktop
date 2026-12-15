@@ -5,6 +5,7 @@ import vibe.webview.graphics.assembly;
 import vibe.webview.graphics.scene;
 import vibe.webview.graphics.models;
 import vibe.webview.graphics.measurement;
+import vibe.webview.graphics.measurement_registry;
 import std.conv : to;
 import std.exception : enforce;
 import std.json : JSONType;
@@ -56,6 +57,9 @@ private Point3 parsePoint(string input) {
 }
 URLRouter createRouter() {
     auto assembly = sampleAssembly();
+    auto measurements = new MeasurementRegistry(assembly.root().id);
+    bool[string] knownComponents;
+    foreach (node; assembly.occurrences()) knownComponents[node.id] = true;
     auto models = new ModelRegistry;
     models.add("housing", cast(const(ubyte)[]) import("sample.glb"));
     models.validateReferences(assembly);
@@ -112,6 +116,46 @@ URLRouter createRouter() {
         } catch (Exception) {
             res.statusCode = 400;
             res.writeBody("Invalid measurement", "text/plain");
+        }
+    });
+    router.get("/api/measurements", (HTTPServerRequest req, HTTPServerResponse res) {
+        res.writeBody(measurements.protocol().toString(), "application/json");
+    });
+    router.post("/api/measurements", (HTTPServerRequest req, HTTPServerResponse res) {
+        try {
+            auto kind = req.form["kind"];
+            enforce(kind == "distance" || kind == "angle", "Unknown kind");
+            auto input = req.form["anchors"];
+            enforce(input.length <= 8192, "Anchor payload too large");
+            auto items = parseJSON(input).array;
+            enforce(items.length == (kind == "distance" ? 2 : 3), "Invalid anchor count");
+            MeasurementAnchor[] anchors;
+            foreach (item; items) {
+                auto id = item["componentId"].str;
+                enforce((id in knownComponents) !is null, "Unknown component");
+                anchors ~= MeasurementAnchor(id, parsePoint(item["local"].toString()),
+                                                   parsePoint(item["world"].toString()));
+            }
+            auto id = measurements.add(req.form["name"],
+                kind == "distance" ? MeasurementKind.distance : MeasurementKind.angle,
+                anchors, req.form["scale"].to!double, req.form["explosion"].to!double);
+            res.writeBody(JSONValue(["id": JSONValue(id.to!string)]).toString(), "application/json");
+        } catch (Exception) {
+            res.statusCode = 400;
+            res.writeBody("Invalid measurement snapshot", "text/plain");
+        }
+    });
+    router.post("/api/measurements/remove", (HTTPServerRequest req, HTTPServerResponse res) {
+        try {
+            if (!measurements.remove(req.form["id"].to!ulong)) {
+                res.statusCode = 404;
+                res.writeBody("Unknown measurement", "text/plain");
+                return;
+            }
+            res.writeBody("ok", "text/plain");
+        } catch (Exception) {
+            res.statusCode = 400;
+            res.writeBody("Invalid measurement ID", "text/plain");
         }
     });
     router.get("/api/licenses", (HTTPServerRequest req, HTTPServerResponse res) {
