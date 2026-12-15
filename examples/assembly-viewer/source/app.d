@@ -4,6 +4,9 @@ import vibe.webview.resources;
 import vibe.webview.graphics.assembly;
 import vibe.webview.graphics.scene;
 import vibe.webview.graphics.models;
+import vibe.webview.graphics.measurement;
+import std.conv : to;
+import std.exception : enforce;
 import std.json : JSONType;
 import std.json : JSONValue, parseJSON;
 import vibe.http.router : URLRouter;
@@ -38,6 +41,18 @@ private AssemblyModel sampleAssembly() {
         }
     }
     return new AssemblyModel(nodes);
+}
+private Point3 parsePoint(string input) {
+    auto values = parseJSON(input).array;
+    enforce(values.length == 3, "Expected three coordinates");
+    Point3 result;
+    foreach (i; 0 .. 3) {
+        auto v = values[i];
+        if (v.type == JSONType.integer) result[i] = cast(double)v.integer;
+        else if (v.type == JSONType.uinteger) result[i] = cast(double)v.uinteger;
+        else result[i] = v.floating;
+    }
+    return result;
 }
 URLRouter createRouter() {
     auto assembly = sampleAssembly();
@@ -78,6 +93,26 @@ URLRouter createRouter() {
                                "quantity": JSONValue(line.quantity.to!string)]);
         }
         res.writeBody(JSONValue(rows).toString(), "application/json");
+    });
+    router.post("/api/measure", (HTTPServerRequest req, HTTPServerResponse res) {
+        try {
+            auto kind = req.form["kind"];
+            auto a = parsePoint(req.form["a"]);
+            auto b = parsePoint(req.form["b"]);
+            double value;
+            string unit;
+            if (kind == "distance") {
+                value = distance3D(a,b);
+                unit = "model-unit";
+            } else if (kind == "angle") {
+                value = angle3D(a,b,parsePoint(req.form["c"]));
+                unit = "rad";
+            } else throw new Exception("Unknown measurement");
+            res.writeBody(JSONValue(["value": JSONValue(value), "unit": JSONValue(unit)]).toString(), "application/json");
+        } catch (Exception) {
+            res.statusCode = 400;
+            res.writeBody("Invalid measurement", "text/plain");
+        }
     });
     router.get("/api/licenses", (HTTPServerRequest req, HTTPServerResponse res) {
         res.writeBody(import("three-license.txt"), "text/plain");
