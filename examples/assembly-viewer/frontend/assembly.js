@@ -97,7 +97,7 @@ byId("measurement-save").addEventListener("click",async()=>{
     try{
         await registryRequest("/api/measurements",{name,kind:snapshot.kind,scale:String(snapshot.scale),
             explosion:String(snapshot.explosion),anchors:JSON.stringify(snapshot.anchors)});
-        await refreshRegistry();byId("registry-status").textContent="Messung übernommen (Sitzung).";
+        await refreshRegistry();byId("registry-status").textContent="Messung lokal gespeichert.";
     }catch(e){byId("registry-status").textContent=e.message;}
     finally{saving=false;byId("measurement-save").disabled=!capture;}
 });

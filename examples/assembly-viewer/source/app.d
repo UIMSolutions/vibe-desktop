@@ -6,6 +6,10 @@ import vibe.webview.graphics.scene;
 import vibe.webview.graphics.models;
 import vibe.webview.graphics.measurement;
 import vibe.webview.graphics.measurement_registry;
+import measurement_store;
+import std.file : mkdirRecurse;
+import std.path : buildPath, expandTilde;
+import std.process : environment;
 import std.conv : to;
 import std.exception : enforce;
 import std.json : JSONType;
@@ -57,7 +61,10 @@ private Point3 parsePoint(string input) {
 }
 URLRouter createRouter() {
     auto assembly = sampleAssembly();
-    auto measurements = new MeasurementRegistry(assembly.root().id);
+    auto directory = buildPath(environment.get("XDG_DATA_HOME", expandTilde("~/.local/share")), "vibe-webview", "assembly-viewer");
+    mkdirRecurse(directory);
+    auto store = new MeasurementStore(buildPath(directory, "measurements.sqlite"), assembly.root().id);
+    auto measurements = store.load();
     bool[string] knownComponents;
     foreach (node; assembly.occurrences()) knownComponents[node.id] = true;
     auto models = new ModelRegistry;
@@ -136,9 +143,12 @@ URLRouter createRouter() {
                 anchors ~= MeasurementAnchor(id, parsePoint(item["local"].toString()),
                                                    parsePoint(item["world"].toString()));
             }
-            auto id = measurements.add(req.form["name"],
+            auto candidate = MeasurementRegistry.restore(assembly.root().id, measurements.protocol());
+            auto id = candidate.add(req.form["name"],
                 kind == "distance" ? MeasurementKind.distance : MeasurementKind.angle,
                 anchors, req.form["scale"].to!double, req.form["explosion"].to!double);
+            store.save(candidate);
+            measurements = candidate;
             res.writeBody(JSONValue(["id": JSONValue(id.to!string)]).toString(), "application/json");
         } catch (Exception) {
             res.statusCode = 400;
@@ -147,11 +157,14 @@ URLRouter createRouter() {
     });
     router.post("/api/measurements/remove", (HTTPServerRequest req, HTTPServerResponse res) {
         try {
-            if (!measurements.remove(req.form["id"].to!ulong)) {
+            auto candidate = MeasurementRegistry.restore(assembly.root().id, measurements.protocol());
+            if (!candidate.remove(req.form["id"].to!ulong)) {
                 res.statusCode = 404;
                 res.writeBody("Unknown measurement", "text/plain");
                 return;
             }
+            store.save(candidate);
+            measurements = candidate;
             res.writeBody("ok", "text/plain");
         } catch (Exception) {
             res.statusCode = 400;
