@@ -151,8 +151,27 @@ enum widgetEventScript = q"JS
                 body: JSON.stringify(data),
                 credentials: 'same-origin'
             });
-            if (!response.ok) throw new Error('Action failed');
-            if (status) status.textContent = await response.text();
+            if (response.headers.get('Content-Type')?.includes('application/json')) {
+                const result = await response.json();
+                if (form) {
+                    for (const field of form.querySelectorAll('input[name], select[name], textarea[name]')) {
+                        field.classList.remove('is-invalid');
+                        field.removeAttribute('aria-invalid');
+                        const message = result.errors && Object.hasOwn(result.errors, field.name)
+                            ? result.errors[field.name] : '';
+                        if (typeof message === 'string' && message) {
+                            field.classList.add('is-invalid');
+                            field.setAttribute('aria-invalid', 'true');
+                        }
+                    }
+                    const messages = form.querySelector('[data-widget-errors]');
+                    if (messages) messages.textContent = Object.values(result.errors || {}).join(' · ');
+                }
+                if (status) status.textContent = typeof result.message === 'string' ? result.message : 'Action failed';
+            } else {
+                if (!response.ok) throw new Error('Action failed');
+                if (status) status.textContent = await response.text();
+            }
         } catch {
             if (status) status.textContent = 'Action failed';
         } finally {
@@ -348,4 +367,41 @@ unittest {
     assertThrown(fields.text("missing"));
     assertThrown(fields.requireOnly(["name"]));
     assertThrown(FieldValues("[]"));
+}
+
+/** A structured validation response; messages must not contain secrets. */
+struct WidgetValidation {
+    string message;
+    string[string] errors;
+    bool valid() const { return errors.length == 0; }
+
+    void reject(string field, string reason) {
+        enforce(field.length && reason.length, "Field and message required");
+        errors[field] = reason;
+    }
+
+    string toJson() const {
+        import std.json : JSONValue;
+        JSONValue[string] fields;
+        foreach (key, value; errors) fields[key] = JSONValue(value);
+        return JSONValue(["message": JSONValue(message), "errors": JSONValue(fields),
+            "valid": JSONValue(valid())]).toString();
+    }
+}
+
+Widget formErrors() {
+    return Widget("<div data-widget-errors role=\"alert\" class=\"text-danger\"></div>");
+}
+
+unittest {
+    import std.json : parseJSON;
+    import std.algorithm.searching : canFind;
+    WidgetValidation result;
+    result.message = "Invalid product";
+    assert(result.valid());
+    result.reject("quantity", "Must be positive");
+    assert(!result.valid());
+    auto json = parseJSON(result.toJson());
+    assert(json["errors"]["quantity"].str == "Must be positive");
+    assert(formErrors().render().canFind("role=\"alert\""));
 }
