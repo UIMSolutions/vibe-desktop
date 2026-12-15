@@ -1,0 +1,4 @@
+name "vibe-webview-svg-editor"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets"
