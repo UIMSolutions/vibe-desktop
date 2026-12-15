@@ -23,3 +23,6 @@ examples/dispatcher/dub.selections.json
 examples/graphics-2d/dub.selections.json
 examples/protected-rest/dub.selections.json
 examples/transport-management/dub.selections.json
+
+# Generated npm dependencies (all examples)
+node_modules/
