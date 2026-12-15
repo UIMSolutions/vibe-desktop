@@ -1,10 +1,38 @@
 module app;
 import vibe.webview;
 import vibe.webview.resources;
+import vibe.webview.graphics.assembly;
+import std.json : JSONValue, parseJSON;
 import vibe.http.router : URLRouter;
 import vibe.http.server : HTTPServerRequest, HTTPServerResponse;
 
+private AssemblyModel sampleAssembly() {
+    auto data = parseJSON(import("assembly.json"));
+    AssemblyNode[] nodes;
+    AssemblyNode root;
+    root.id = data["id"].str;
+    root.name = data["name"].str;
+    nodes ~= root;
+    foreach (group; data["groups"].array) {
+        AssemblyNode g;
+        g.id = group["id"].str;
+        g.name = group["name"].str;
+        g.parentId = root.id;
+        nodes ~= g;
+        foreach (part; group["parts"].array) {
+            AssemblyNode p;
+            p.id = part["id"].str;
+            p.parentId = g.id;
+            p.name = part["name"].str;
+            p.partNumber = part["number"].str;
+            p.material = part["material"].str;
+            nodes ~= p;
+        }
+    }
+    return new AssemblyModel(nodes);
+}
 URLRouter createRouter() {
+    auto assembly = sampleAssembly();
     auto router = new URLRouter;
     auto assets = new ResourceRegistry;
     assets.addText("/", import("index.html"));
@@ -13,6 +41,15 @@ URLRouter createRouter() {
     mountResources(router, assets);
     router.get("/api/assembly", (HTTPServerRequest req, HTTPServerResponse res) {
         res.writeBody(import("assembly.json"), "application/json");
+    });
+    router.get("/api/bom", (HTTPServerRequest req, HTTPServerResponse res) {
+        JSONValue[] rows;
+        foreach (line; assembly.billOfMaterials()) {
+            import std.conv : to;
+            rows ~= JSONValue(["number": JSONValue(line.partNumber),
+                               "quantity": JSONValue(line.quantity.to!string)]);
+        }
+        res.writeBody(JSONValue(rows).toString(), "application/json");
     });
     router.get("/api/licenses", (HTTPServerRequest req, HTTPServerResponse res) {
         res.writeBody(import("three-license.txt"), "text/plain");

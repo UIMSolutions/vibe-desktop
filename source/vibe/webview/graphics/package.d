@@ -1,2 +1,3 @@
 module vibe.webview.graphics;
 public import vibe.webview.graphics.capabilities;
+public import vibe.webview.graphics.assembly;
