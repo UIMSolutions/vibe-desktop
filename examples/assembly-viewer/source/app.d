@@ -3,6 +3,7 @@ import vibe.webview;
 import vibe.webview.resources;
 import vibe.webview.graphics.assembly;
 import vibe.webview.graphics.scene;
+import vibe.webview.graphics.models;
 import std.json : JSONType;
 import std.json : JSONValue, parseJSON;
 import vibe.http.router : URLRouter;
@@ -28,6 +29,7 @@ private AssemblyModel sampleAssembly() {
             p.name = part["name"].str;
             p.partNumber = part["number"].str;
             p.material = part["material"].str;
+            if (p.id == "P2" || p.id == "P3") p.modelResource = "housing";
             foreach (i; 0 .. 3) {
                 auto v = part["position"].array[i];
                 p.translation[i] = v.type == JSONType.integer ? cast(double)v.integer : v.floating;
@@ -39,6 +41,10 @@ private AssemblyModel sampleAssembly() {
 }
 URLRouter createRouter() {
     auto assembly = sampleAssembly();
+    auto models = new ModelRegistry;
+    models.add("housing", cast(const(ubyte)[]) import("sample.glb"));
+    models.validateReferences(assembly);
+    models.seal();
     auto router = new URLRouter;
     auto assets = new ResourceRegistry;
     assets.addText("/", import("index.html"));
@@ -56,9 +62,13 @@ URLRouter createRouter() {
             foreach (v; node.world.values) world ~= JSONValue(v);
             rows ~= JSONValue(["id": JSONValue(node.id),
                                "parentId": JSONValue(node.parentId),
+                               "modelResource": JSONValue(node.modelResource),
                                "local": JSONValue(local), "world": JSONValue(world)]);
         }
         res.writeBody(JSONValue(rows).toString(), "application/json");
+    });
+    router.get("/api/models/housing", (HTTPServerRequest req, HTTPServerResponse res) {
+        res.writeBody(models.lookup("housing").bytes, "model/gltf-binary");
     });
     router.get("/api/bom", (HTTPServerRequest req, HTTPServerResponse res) {
         JSONValue[] rows;
