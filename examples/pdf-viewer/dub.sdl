@@ -1,0 +1,5 @@
+name "vibe-webview-pdf-viewer"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets" ".dub/pdf"
+preGenerateCommands "sh \"$PACKAGE_DIR/prepare.sh\"" platform="linux"

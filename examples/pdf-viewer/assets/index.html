@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline PDF Viewer</title><link rel="stylesheet" href="/style.css"></head>
+<body><main class="container-xl py-3"><h1>PDF Viewer</h1>
+<section class="card"><div class="card-body">
+<label for="pdf-file" class="form-label">Open local PDF</label>
+<input id="pdf-file" class="form-control" type="file" accept=".pdf,application/pdf">
+<div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+<button id="prev" class="btn" disabled>Previous</button><button id="next" class="btn" disabled>Next</button>
+<span id="page" aria-live="polite">0 / 0</span>
+<button id="minus" class="btn" disabled>Zoom -</button><button id="plus" class="btn" disabled>Zoom +</button>
+<button id="rotate" class="btn" disabled>Rotate</button><button id="close" class="btn" disabled>Close</button>
+</div><p id="status" role="status" class="mt-2">Select a PDF document.</p>
+<div class="overflow-auto bg-secondary-lt p-2"><canvas id="canvas" aria-label="PDF page"></canvas></div>
+</div></section></main><script type="module" src="/app.js"></script></body></html>
