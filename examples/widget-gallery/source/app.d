@@ -33,7 +33,7 @@ URLRouter createRouter() {
     router.post("/api/widgets/action/save", (req, res) {
         res.writeBody("Save action received", "text/plain");
     });
-    router.post("/api/widgets/action/product", (req, res) {
+    router.post("/api/widgets/action/product", (HTTPServerRequest req, HTTPServerResponse res) {
         try {
             auto fields = FieldValues(req.bodyReader.readAllUTF8());
             fields.requireOnly(["product", "quantity", "delivery", "category", "active", "kind", "notes"]);
