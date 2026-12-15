@@ -1,6 +1,7 @@
 module vibe.webview.graphics.measurement_registry;
 
 import vibe.webview.graphics.measurement;
+import vibe.webview.graphics.tolerance;
 import std.exception : enforce;
 import std.math : isFinite, PI;
 import std.json : JSONValue;
@@ -21,6 +22,8 @@ struct MeasurementRecord {
     double explosion;
     double value;
     string unit;
+    bool hasTolerance;
+    ToleranceSpec tolerance;
 }
 
 /// Session-local registry of immutable-by-copy measurement snapshots.
@@ -61,8 +64,31 @@ final class MeasurementRegistry {
         enforce(isFinite(value), "Measurement overflow");
         auto id = nextId++;
         records ~= MeasurementRecord(id, name, kind, anchors.dup, millimetersPerUnit,
-                                     explosion, value, unit);
+                                     explosion, value, unit, false, ToleranceSpec.init);
         return id;
+    }
+
+    bool setTolerance(ulong id, ToleranceSpec spec) {
+        foreach (ref record; records) {
+            if (record.id != id) continue;
+            auto unit = record.kind == MeasurementKind.distance ?
+                ToleranceUnit.millimeter : ToleranceUnit.degree;
+            evaluateTolerance(spec, record.value, unit);
+            record.tolerance = spec;
+            record.hasTolerance = true;
+            return true;
+        }
+        return false;
+    }
+
+    bool clearTolerance(ulong id) {
+        foreach (ref record; records) {
+            if (record.id != id) continue;
+            record.hasTolerance = false;
+            record.tolerance = ToleranceSpec.init;
+            return true;
+        }
+        return false;
     }
 
     bool remove(ulong id) {
@@ -83,7 +109,8 @@ final class MeasurementRegistry {
 
     /// Restore a complete snapshot, preserving IDs and recalculating results.
     static MeasurementRegistry restore(string assemblyId, JSONValue document) {
-        enforce(document["schemaVersion"].integer == 1, "Unsupported protocol version");
+        auto schema = document["schemaVersion"].integer;
+        enforce(schema == 1 || schema == 2, "Unsupported protocol version");
         enforce(document["assemblyId"].str == assemblyId, "Assembly mismatch");
         auto result = new MeasurementRegistry(assemblyId);
         auto rows = document["measurements"].array;
@@ -104,6 +131,16 @@ final class MeasurementRegistry {
             result.add(row["name"].str,
                 kind == "distance" ? MeasurementKind.distance : MeasurementKind.angle,
                 anchors, readNumber(row["millimetersPerUnit"]), readNumber(row["explosion"]));
+            if (schema == 2) {
+                auto tolerance = row["tolerance"];
+                import std.json : JSONType;
+                if (tolerance.type != JSONType.null_) {
+                    auto unit = kind == "distance" ? ToleranceUnit.millimeter : ToleranceUnit.degree;
+                    enforce(tolerance["unit"].str == (kind == "distance" ? "mm" : "deg"), "Tolerance unit mismatch");
+                    result.setTolerance(id, ToleranceSpec(readNumber(tolerance["nominal"]),
+                        readNumber(tolerance["lowerDeviation"]), readNumber(tolerance["upperDeviation"]), unit));
+                }
+            }
             last = id;
         }
         auto next = document["nextId"].str.to!ulong;
@@ -136,13 +173,24 @@ final class MeasurementRegistry {
                 anchors ~= JSONValue(["componentId": JSONValue(a.componentId),
                     "local": JSONValue(local), "world": JSONValue(world)]);
             }
-            rows ~= JSONValue(["id": JSONValue(record.id.to!string),
+            auto row = JSONValue(["id": JSONValue(record.id.to!string),
                 "name": JSONValue(record.name), "kind": JSONValue(record.kind.to!string),
                 "anchors": JSONValue(anchors), "value": JSONValue(record.value),
                 "unit": JSONValue(record.unit), "millimetersPerUnit": JSONValue(record.millimetersPerUnit),
                 "explosion": JSONValue(record.explosion)]);
+            row["tolerance"] = JSONValue.init;
+            if (record.hasTolerance) {
+                auto spec = record.tolerance;
+                auto evaluation = evaluateTolerance(spec, record.value, spec.unit);
+                row["tolerance"] = JSONValue(["nominal": JSONValue(spec.nominal),
+                    "lowerDeviation": JSONValue(spec.lowerDeviation), "upperDeviation": JSONValue(spec.upperDeviation),
+                    "unit": JSONValue(record.unit), "lowerLimit": JSONValue(evaluation.lowerLimit),
+                    "upperLimit": JSONValue(evaluation.upperLimit), "deviation": JSONValue(evaluation.deviation),
+                    "status": JSONValue(evaluation.status.to!string)]);
+            }
+            rows ~= row;
         }
-        return JSONValue(["schemaVersion": JSONValue(1), "assemblyId": JSONValue(assemblyId),
+        return JSONValue(["schemaVersion": JSONValue(2), "assemblyId": JSONValue(assemblyId),
                           "measurements": JSONValue(rows), "nextId": JSONValue(nextId.to!string)]);
     }
 }
@@ -164,9 +212,14 @@ unittest {
     assert(!registry.remove(id) && registry.list().length == 0);
     auto next = registry.add("Again", MeasurementKind.distance, [a,b], 1, 0);
     assert(next > id);
+    assert(registry.setTolerance(next, ToleranceSpec.symmetric(5, 0.5, ToleranceUnit.millimeter)));
+    assertThrown(registry.setTolerance(next, ToleranceSpec.symmetric(5, 0.5, ToleranceUnit.degree)));
+    assert(registry.protocol()["measurements"].array[0]["tolerance"]["status"].str == "withinLimits");
     auto restored = MeasurementRegistry.restore("ASM", registry.protocol());
     assert(restored.list()[0].id == next);
-    assert(restored.list()[0].value == 5);
+    assert(restored.list()[0].value == 5 && restored.list()[0].hasTolerance);
+    assert(restored.clearTolerance(next));
+    assert(!restored.list()[0].hasTolerance);
     assert(restored.remove(next));
     auto empty = MeasurementRegistry.restore("ASM", restored.protocol());
     assert(empty.add("After restart", MeasurementKind.distance, [a,b], 1, 0) > next);

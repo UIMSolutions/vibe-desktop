@@ -6,6 +6,7 @@ import vibe.webview.graphics.scene;
 import vibe.webview.graphics.models;
 import vibe.webview.graphics.measurement;
 import vibe.webview.graphics.measurement_registry;
+import vibe.webview.graphics.tolerance;
 import measurement_store;
 import std.file : mkdirRecurse;
 import std.path : buildPath, expandTilde;
@@ -169,6 +170,29 @@ URLRouter createRouter() {
         } catch (Exception) {
             res.statusCode = 400;
             res.writeBody("Invalid measurement ID", "text/plain");
+        }
+    });
+    router.post("/api/measurements/tolerance", (HTTPServerRequest req, HTTPServerResponse res) {
+        try {
+            auto id = req.form["id"].to!ulong;
+            auto candidate = MeasurementRegistry.restore(assembly.root().id, measurements.protocol());
+            bool found;
+            if (req.form["action"] == "clear") found = candidate.clearTolerance(id);
+            else {
+                enforce(req.form["action"] == "set", "Unknown action");
+                auto unit = req.form["unit"];
+                enforce(unit == "mm" || unit == "deg", "Unknown unit");
+                found = candidate.setTolerance(id, ToleranceSpec(req.form["nominal"].to!double,
+                    req.form["lower"].to!double, req.form["upper"].to!double,
+                    unit == "mm" ? ToleranceUnit.millimeter : ToleranceUnit.degree));
+            }
+            if (!found) { res.statusCode = 404; res.writeBody("Unknown measurement", "text/plain"); return; }
+            store.save(candidate);
+            measurements = candidate;
+            res.writeBody("ok", "text/plain");
+        } catch (Exception) {
+            res.statusCode = 400;
+            res.writeBody("Invalid tolerance or storage failure", "text/plain");
         }
     });
     router.get("/api/licenses", (HTTPServerRequest req, HTTPServerResponse res) {

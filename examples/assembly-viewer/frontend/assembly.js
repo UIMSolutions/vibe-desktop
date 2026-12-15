@@ -85,7 +85,34 @@ async function refreshRegistry() {
             try{await registryRequest("/api/measurements/remove",{id:entry.id});await refreshRegistry();}
             catch(e){byId("registry-status").textContent=e.message;remove.disabled=false;}
         });
-        row.append(name,remove);list.append(row);
+        const editor=document.createElement("details"), summary=document.createElement("summary");
+        const t=entry.tolerance;
+        const statuses={withinLimits:"Innerhalb",belowLimit:"Untermaß",aboveLimit:"Übermaß"};
+        summary.textContent=t ? statuses[t.status]+" · "+t.lowerLimit.toFixed(3)+" bis "+t.upperLimit.toFixed(3)+" "+entry.unit : "Toleranz festlegen";
+        editor.append(summary);
+        const fields={};
+        for(const [key,label,value] of [["nominal","Sollmaß",t?.nominal??entry.value],["lower","Untere Abweichung",t?.lowerDeviation??0],["upper","Obere Abweichung",t?.upperDeviation??0]]) {
+            const wrapper=document.createElement("label"),input=document.createElement("input");
+            wrapper.textContent=label+" ("+entry.unit+") ";
+            input.type="number";input.step="any";input.value=String(value);
+            wrapper.append(input);editor.append(wrapper);fields[key]=input;
+        }
+        if(t){const delta=document.createElement("p");delta.textContent="Abweichung: "+t.deviation.toFixed(3)+" "+entry.unit;editor.append(delta);}
+        const save=document.createElement("button"),clear=document.createElement("button");
+        save.textContent="Toleranz speichern";clear.textContent="Toleranz entfernen";clear.disabled=!t;
+        async function changeTolerance(action){
+            save.disabled=true;clear.disabled=true;
+            try{
+                if(action==="set"&&Object.values(fields).some(input=>input.value===""||!Number.isFinite(Number(input.value))))throw Error("Alle Grenzwerte eingeben.");
+                await registryRequest("/api/measurements/tolerance",{id:entry.id,action,unit:entry.unit,
+                    nominal:fields.nominal.value,lower:fields.lower.value,upper:fields.upper.value});
+                await refreshRegistry();byId("registry-status").textContent="Toleranz aktualisiert.";
+            }catch(e){byId("registry-status").textContent=e.message;save.disabled=false;clear.disabled=!t;}
+        }
+        save.addEventListener("click",()=>void changeTolerance("set"));
+        clear.addEventListener("click",()=>void changeTolerance("clear"));
+        editor.append(save,clear);
+        row.append(name,remove);list.append(row,editor);
     }
     byId("measurement-json").textContent=JSON.stringify(protocol,null,2);
 }

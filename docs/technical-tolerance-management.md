@@ -1,0 +1,7 @@
+# Technical Tolerance Management
+
+The renderer-independent D API evaluates a finite actual measurement against inclusive lower and upper limits derived from a nominal value and signed deviations. It supports symmetric, asymmetric and unilateral intervals, with explicit millimeter or degree units. It rejects reversed limits, invalid coordinates, nonfinite values, unit mismatches, and distances or angles outside the supported physical range.
+
+The Assembly Viewer lets users assign, change or remove a tolerance specification for each saved measurement. Results are computed in D, persisted using the existing SQLite snapshot store, and exposed in the JSON protocol. Protocol schema 2 adds an optional tolerance object; schema 1 snapshots are restored without tolerances. The evaluation is recalculated from the stored measurement rather than trusting serialized status. Unit tests cover boundary acceptance, rejection above/below limits, zero tolerance, invalid inputs and registry round-trip.
+
+This is a numerical interval comparison, not a certified conformity assessment. It does not account for measurement uncertainty, guard bands, calibration, rounding policy, product revision, GD&T or geometric tolerances. Measurements made on illustrative or exploded geometry must not be interpreted as physical inspection results. Floating-point comparisons use inclusive computed limits without an implicit epsilon. The existing offline, single-writer storage and protected REST architecture remain unchanged.
