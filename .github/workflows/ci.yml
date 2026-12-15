@@ -12,6 +12,12 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Reject tracked npm installation directories
+        run: |
+          if git ls-files | grep -E '(^|/)node_modules/'; then
+            echo "Generated npm dependencies must not be committed."
+            exit 1
+          fi
       - name: Install toolchain
         run: |
           sudo apt-get -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any -o Acquire::Retries=3 update
