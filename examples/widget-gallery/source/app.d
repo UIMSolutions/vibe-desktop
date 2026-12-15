@@ -10,9 +10,14 @@ URLRouter createRouter() {
     resources.addText("/style.css", import("tabler.min.css"));
     resources.addText("/app.js", widgetEventScript);
     resources.addText("/", widgetPage("Widget gallery", stack(
-        metric("Products", "128"),
+        grid(3, metric("Products", "128"), metric("Orders", "24"), metric("Transports", "7")),
         card("Controls", eventButton("Save", "save"), eventStatus("Ready"), button("Unavailable", Tone.secondary, true),
             badge("Active", Tone.success), textInput("Name", "name")),
+        card("Product form", grid(2,
+            column(textInput("Name", "product"), numberInput("Quantity", "quantity", 1, true), dateInput("Delivery", "delivery")),
+            column(selectInput("Category", "category", [SelectOption("hardware", "Hardware"), SelectOption("software", "Software")], "hardware"),
+                checkbox("Active", "active", true), row(radioButton("Internal", "kind", "internal", true), radioButton("External", "kind", "external")))),
+            textArea("Notes", "notes")),
         card("Status", alert("All systems ready", Tone.success), progress(75, "Completion")),
         card("Inventory", table(["Product", "Status"], [["Server", "Ready"], ["Client", "Pending"]]))
     ), true), "text/html; charset=utf-8");
