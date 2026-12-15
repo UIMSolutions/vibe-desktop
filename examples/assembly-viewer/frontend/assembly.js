@@ -79,7 +79,10 @@ async function start() {
     const response=await fetch("/api/assembly",{headers:{"X-Desktop-Token":token}});
     if(!response.ok)throw Error("HTTP "+response.status);
     const assembly=await response.json();
-    const tree=byId("tree"),bom=byId("bom"),counts=new Map();
+    const bomResponse=await fetch("/api/bom",{headers:{"X-Desktop-Token":token}});
+    if(!bomResponse.ok)throw Error("BOM HTTP "+bomResponse.status);
+    const lines=await bomResponse.json();
+    const tree=byId("tree"),bom=byId("bom");
     const title=document.createElement("strong");title.textContent=assembly.name;tree.append(title);
     for(const group of assembly.groups) {
         const section=document.createElement("details");section.open=true;
@@ -91,12 +94,11 @@ async function start() {
             check.addEventListener("change",()=>{p.visible=check.checked;applyVisibility();});
             const button=document.createElement("button");button.textContent=p.name;button.addEventListener("click",()=>select(p.id));
             row.append(check,button);section.append(row);rows.set(p.id,button);
-            counts.set(p.number,(counts.get(p.number)||0)+1);
         }
     }
-    for(const [number,count] of counts) {
+    for(const {number,quantity} of lines) {
         const tr=document.createElement("tr");
-        for(const value of [number,String(count)]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+        for(const value of [number,quantity]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
         bom.append(tr);
     }
     try {setupGraphics();status.textContent="Baugruppe bereit · "+parts.size+" Komponenten";}
