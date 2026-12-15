@@ -1,0 +1,7 @@
+# Model Resource Management
+
+ModelRegistry stores immutable embedded GLB 2.0 bytes under explicit IDs, with SHA-256 fingerprints, duplicate detection, a 32 MiB per-model and 128 MiB aggregate limit, reference validation and sealing. GLB validation checks container framing, version, lengths and JSON/BIN chunk order only, not the complete glTF schema or geometry safety. Fingerprints are not signatures.
+
+The Assembly Viewer generates one original demonstration housing GLB at build time, registers it once and assigns its ID to two occurrences. GET /api/scene returns the reference; the protected GET /api/models/housing serves the bytes. The browser fetches and parses a referenced asset once, clones its scene for each occurrence, shares geometry and clones materials for independent selection highlights. Existing box geometry is used if no model is assigned or loading fails; failed assigned models are reported in the status. External loader URLs are denied. No CSP or authentication changes.
+
+The sample uses trusted build-time, untextured static geometry, not arbitrary CAD imports. Model scale and origin must match occurrence coordinates. Textures, compressed models, animated/skinned models, general file import, full glTF validation, persistent libraries and independent signature verification are not implemented. Unit tests cover container framing, defensive copies, missing references and sealing. GPU rendering and model loading in the actual browser still require runtime verification.
