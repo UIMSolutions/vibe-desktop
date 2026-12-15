@@ -2,6 +2,8 @@ module app;
 import vibe.webview;
 import vibe.webview.resources;
 import vibe.webview.graphics.assembly;
+import vibe.webview.graphics.scene;
+import std.json : JSONType;
 import std.json : JSONValue, parseJSON;
 import vibe.http.router : URLRouter;
 import vibe.http.server : HTTPServerRequest, HTTPServerResponse;
@@ -26,6 +28,10 @@ private AssemblyModel sampleAssembly() {
             p.name = part["name"].str;
             p.partNumber = part["number"].str;
             p.material = part["material"].str;
+            foreach (i; 0 .. 3) {
+                auto v = part["position"].array[i];
+                p.translation[i] = v.type == JSONType.integer ? cast(double)v.integer : v.floating;
+            }
             nodes ~= p;
         }
     }
@@ -41,6 +47,18 @@ URLRouter createRouter() {
     mountResources(router, assets);
     router.get("/api/assembly", (HTTPServerRequest req, HTTPServerResponse res) {
         res.writeBody(import("assembly.json"), "application/json");
+    });
+    router.get("/api/scene", (HTTPServerRequest req, HTTPServerResponse res) {
+        JSONValue[] rows;
+        foreach (node; buildSceneGraph(assembly)) {
+            JSONValue[] local, world;
+            foreach (v; node.local.values) local ~= JSONValue(v);
+            foreach (v; node.world.values) world ~= JSONValue(v);
+            rows ~= JSONValue(["id": JSONValue(node.id),
+                               "parentId": JSONValue(node.parentId),
+                               "local": JSONValue(local), "world": JSONValue(world)]);
+        }
+        res.writeBody(JSONValue(rows).toString(), "application/json");
     });
     router.get("/api/bom", (HTTPServerRequest req, HTTPServerResponse res) {
         JSONValue[] rows;
