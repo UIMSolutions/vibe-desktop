@@ -5,7 +5,8 @@ const token=location.hash.slice(1);
 history.replaceState(null,"",location.pathname);
 const byId=id=>document.getElementById(id);
 const status=byId("status");
-const parts=new Map(), rows=new Map();
+const parts=new Map(), rows=new Map(), objects=new Map();
+let graph=[];
 let selected=null, renderer=null, camera=null, controls=null, scene=null;
 let isolated=false;
 function select(id) {
@@ -33,7 +34,7 @@ function applyVisibility() {
 }
 function updateExplosion() {
     const factor=Number(byId("explode").value);
-    for(const p of parts.values()) if(p.mesh) p.mesh.position.set(...p.position.map((v,i)=>v+factor*p.explode[i]));
+    for(const p of parts.values()) if(p.mesh) p.mesh.position.set(...p.explode.map(v=>factor*v));
 }
 function resetCamera() {
     if(!camera)return;
@@ -50,9 +51,17 @@ function setupGraphics() {
     scene.add(new THREE.HemisphereLight(0xffffff,0x4d637a,2));
     const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(5,8,6);scene.add(key);
     const grid=new THREE.GridHelper(16,16,0x53667f,0x304258);grid.position.y=-2.3;scene.add(grid);
+    for(const node of graph) {
+        const object=new THREE.Group();
+        object.matrix.fromArray(node.local);
+        object.matrixAutoUpdate=false;
+        const parent=node.parentId?objects.get(node.parentId):scene;
+        if(!parent)throw Error("Invalid scene parent");
+        parent.add(object);objects.set(node.id,object);
+    }
     for(const p of parts.values()) {
         p.mesh=new THREE.Mesh(new THREE.BoxGeometry(...p.size),new THREE.MeshStandardMaterial({color:p.color,roughness:.65}));
-        p.mesh.userData.partId=p.id;scene.add(p.mesh);
+        p.mesh.userData.partId=p.id;objects.get(p.id).add(p.mesh);
     }
     updateExplosion();resetCamera();
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
@@ -82,6 +91,9 @@ async function start() {
     const bomResponse=await fetch("/api/bom",{headers:{"X-Desktop-Token":token}});
     if(!bomResponse.ok)throw Error("BOM HTTP "+bomResponse.status);
     const lines=await bomResponse.json();
+    const sceneResponse=await fetch("/api/scene",{headers:{"X-Desktop-Token":token}});
+    if(!sceneResponse.ok)throw Error("Scene HTTP "+sceneResponse.status);
+    graph=await sceneResponse.json();
     const tree=byId("tree"),bom=byId("bom");
     const title=document.createElement("strong");title.textContent=assembly.name;tree.append(title);
     for(const group of assembly.groups) {
