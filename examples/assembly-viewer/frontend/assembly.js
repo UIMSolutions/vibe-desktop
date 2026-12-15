@@ -10,10 +10,10 @@ const parts=new Map(), rows=new Map(), objects=new Map();
 let graph=[];
 let selected=null, renderer=null, camera=null, controls=null, scene=null;
 let isolated=false;
-let picks=[], measureGroup=null, revision=0;
+let picks=[], measureGroup=null, revision=0, capture=null, saving=false;
 const measureMode=byId("measure-mode"), measurement=byId("measurement");
 function clearMeasurement() {
-    ++revision; picks=[];
+    ++revision; picks=[]; capture=null; byId('measurement-save').disabled=true;
     if(measureGroup) {
         for(const child of [...measureGroup.children]) {
             measureGroup.remove(child);child.geometry.dispose();child.material.dispose();
@@ -27,6 +27,7 @@ function worldPoints() {
 }
 async function refreshMeasurement() {
     const current=++revision;
+    capture=null;byId('measurement-save').disabled=true;
     if(!measureGroup||!picks.length)return;
     for(const child of [...measureGroup.children]){
         measureGroup.remove(child);child.geometry.dispose();child.material.dispose();
@@ -57,9 +58,53 @@ async function refreshMeasurement() {
         if(!res.ok)throw Error("HTTP "+res.status);
         const result=await res.json();
         if(current!==revision)return;
+        capture={kind,scale,explosion:Number(byId("explode").value),anchors:picks.map((p,i)=>({
+            componentId:p.object.userData.partId,local:p.local.toArray(),world:points[i].toArray()
+        }))};
+        byId("measurement-save").disabled=saving;
         measurement.textContent=kind==="angle"?(result.value*180/Math.PI).toFixed(2)+"°":(result.value*scale).toFixed(3)+" mm (gesetzter Maßstab)";
     }catch(e){if(current===revision)measurement.textContent="Messung nicht möglich: "+e.message;}
 }
+async function registryRequest(path,body) {
+    const options={headers:{"X-Desktop-Token":token}};
+    if(body){options.method="POST";options.body=new URLSearchParams(body);}
+    const res=await fetch(path,options);
+    if(!res.ok)throw Error("HTTP "+res.status);
+    return res;
+}
+async function refreshRegistry() {
+    const protocol=await (await registryRequest("/api/measurements")).json();
+    const list=byId("measurement-list");list.replaceChildren();
+    for(const entry of protocol.measurements) {
+        const row=document.createElement("div"),name=document.createElement("span"),remove=document.createElement("button");
+        row.className="node";
+        name.textContent=entry.name+": "+entry.value.toFixed(3)+" "+entry.unit;
+        remove.textContent="Löschen";
+        remove.addEventListener("click",async()=>{
+            remove.disabled=true;
+            try{await registryRequest("/api/measurements/remove",{id:entry.id});await refreshRegistry();}
+            catch(e){byId("registry-status").textContent=e.message;remove.disabled=false;}
+        });
+        row.append(name,remove);list.append(row);
+    }
+    byId("measurement-json").textContent=JSON.stringify(protocol,null,2);
+}
+byId("measurement-save").addEventListener("click",async()=>{
+    if(!capture||saving)return;
+    const name=byId("measurement-name").value.trim();
+    if(!name){byId("registry-status").textContent="Messname erforderlich.";return;}
+    const snapshot=capture;saving=true;byId("measurement-save").disabled=true;
+    try{
+        await registryRequest("/api/measurements",{name,kind:snapshot.kind,scale:String(snapshot.scale),
+            explosion:String(snapshot.explosion),anchors:JSON.stringify(snapshot.anchors)});
+        await refreshRegistry();byId("registry-status").textContent="Messung übernommen (Sitzung).";
+    }catch(e){byId("registry-status").textContent=e.message;}
+    finally{saving=false;byId("measurement-save").disabled=!capture;}
+});
+byId("measurement-export").addEventListener("click",async()=>{
+    try{await refreshRegistry();byId("measurement-json").hidden=false;}
+    catch(e){byId("registry-status").textContent=e.message;}
+});
 function pickMeasurement(hit){
     const object=parts.get(hit.object.userData.partId)?.mesh;
     if(!object)return;
@@ -217,5 +262,6 @@ async function start() {
     byId("isolate").addEventListener("click",()=>{isolated=!!selected;applyVisibility();});
     byId("show").addEventListener("click",()=>{isolated=false;for(const p of parts.values())p.visible=true;for(const row of tree.querySelectorAll("input"))row.checked=true;applyVisibility();});
     select(parts.keys().next().value);
+    await refreshRegistry();
 }
 start().catch(e=>{status.textContent="Initialisierung fehlgeschlagen: "+e.message;});
