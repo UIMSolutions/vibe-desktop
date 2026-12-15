@@ -81,6 +81,50 @@ final class MeasurementRegistry {
         return result;
     }
 
+    /// Restore a complete snapshot, preserving IDs and recalculating results.
+    static MeasurementRegistry restore(string assemblyId, JSONValue document) {
+        enforce(document["schemaVersion"].integer == 1, "Unsupported protocol version");
+        enforce(document["assemblyId"].str == assemblyId, "Assembly mismatch");
+        auto result = new MeasurementRegistry(assemblyId);
+        auto rows = document["measurements"].array;
+        enforce(rows.length <= 500, "Too many measurements");
+        ulong last;
+        foreach (row; rows) {
+            auto id = row["id"].str.to!ulong;
+            enforce(id > last && id < ulong.max, "Invalid measurement ID");
+            auto kind = row["kind"].str;
+            enforce(kind == "distance" || kind == "angle", "Invalid measurement kind");
+            MeasurementAnchor[] anchors;
+            foreach (a; row["anchors"].array) {
+                enforce(anchors.length < 3, "Too many anchors");
+                anchors ~= MeasurementAnchor(a["componentId"].str,
+                    readPoint(a["local"]), readPoint(a["world"]));
+            }
+            result.nextId = id;
+            result.add(row["name"].str,
+                kind == "distance" ? MeasurementKind.distance : MeasurementKind.angle,
+                anchors, readNumber(row["millimetersPerUnit"]), readNumber(row["explosion"]));
+            last = id;
+        }
+        auto next = document["nextId"].str.to!ulong;
+        enforce(next > last && next > 0, "Invalid next ID");
+        result.nextId = next;
+        return result;
+    }
+
+    private static double readNumber(JSONValue v) {
+        import std.json : JSONType;
+        if (v.type == JSONType.integer) return cast(double)v.integer;
+        if (v.type == JSONType.uinteger) return cast(double)v.uinteger;
+        return v.floating;
+    }
+    private static Point3 readPoint(JSONValue v) {
+        enforce(v.array.length == 3, "Invalid point");
+        Point3 p;
+        foreach (i; 0 .. 3) p[i] = readNumber(v.array[i]);
+        return p;
+    }
+
     JSONValue protocol() {
         JSONValue[] rows;
         foreach (record; records) {
@@ -99,7 +143,7 @@ final class MeasurementRegistry {
                 "explosion": JSONValue(record.explosion)]);
         }
         return JSONValue(["schemaVersion": JSONValue(1), "assemblyId": JSONValue(assemblyId),
-                          "measurements": JSONValue(rows)]);
+                          "measurements": JSONValue(rows), "nextId": JSONValue(nextId.to!string)]);
     }
 }
 
@@ -120,4 +164,11 @@ unittest {
     assert(!registry.remove(id) && registry.list().length == 0);
     auto next = registry.add("Again", MeasurementKind.distance, [a,b], 1, 0);
     assert(next > id);
+    auto restored = MeasurementRegistry.restore("ASM", registry.protocol());
+    assert(restored.list()[0].id == next);
+    assert(restored.list()[0].value == 5);
+    assert(restored.remove(next));
+    auto empty = MeasurementRegistry.restore("ASM", restored.protocol());
+    assert(empty.add("After restart", MeasurementKind.distance, [a,b], 1, 0) > next);
+    assertThrown(MeasurementRegistry.restore("OTHER", registry.protocol()));
 }
