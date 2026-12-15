@@ -1,0 +1,5 @@
+name "vibe-webview-example-widget-gallery"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths ".dub/tabler"
+preGenerateCommands "sh \"$PACKAGE_DIR/../prepare-tabler.sh\" \"$PACKAGE_DIR\"" platform="linux"
