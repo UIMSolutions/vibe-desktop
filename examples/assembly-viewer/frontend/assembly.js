@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const token=location.hash.slice(1);
 history.replaceState(null,"",location.pathname);
@@ -14,8 +15,12 @@ function select(id) {
     for(const [key,p] of parts) {
         rows.get(key).classList.toggle("selected",key===id);
         if(p.mesh) {
-            p.mesh.material.emissive.setHex(key===id?0x655000:0);
-            p.mesh.material.emissiveIntensity=key===id?0.7:0;
+            p.mesh.traverse(o=>{
+                if(!o.isMesh)return;
+                for(const m of (Array.isArray(o.material)?o.material:[o.material])) {
+                    if(m.emissive){m.emissive.setHex(key===id?0x655000:0);m.emissiveIntensity=key===id?0.7:0;}
+                }
+            });
         }
     }
     byId("isolate").disabled=!selected||!renderer;
@@ -40,7 +45,7 @@ function resetCamera() {
     if(!camera)return;
     camera.position.set(6,4,7);controls.target.set(0,0,0);controls.update();
 }
-function setupGraphics() {
+async function setupGraphics() {
     const host=byId("viewport");
     renderer=new THREE.WebGLRenderer({antialias:true});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -59,9 +64,35 @@ function setupGraphics() {
         if(!parent)throw Error("Invalid scene parent");
         parent.add(object);objects.set(node.id,object);
     }
+    const manager=new THREE.LoadingManager();
+    manager.setURLModifier(()=>{throw Error("External model resource denied");});
+    const loader=new GLTFLoader(manager), cache=new Map();
+    const references=new Map(graph.map(n=>[n.id,n.modelResource]));
+    let fallbackCount=0;
     for(const p of parts.values()) {
-        p.mesh=new THREE.Mesh(new THREE.BoxGeometry(...p.size),new THREE.MeshStandardMaterial({color:p.color,roughness:.65}));
-        p.mesh.userData.partId=p.id;objects.get(p.id).add(p.mesh);
+        const ref=references.get(p.id);
+        const wrapper=new THREE.Group();
+        let visual=null;
+        if(ref) {
+            try {
+                if(!/^[A-Za-z0-9_-]{1,80}$/.test(ref))throw Error("Invalid model ID");
+                if(!cache.has(ref)) cache.set(ref,(async()=>{
+                    const response=await fetch("/api/models/"+encodeURIComponent(ref),{headers:{"X-Desktop-Token":token}});
+                    if(!response.ok)throw Error("Model HTTP "+response.status);
+                    const gltf=await loader.parseAsync(await response.arrayBuffer(),"");
+                    gltf.scene.traverse(o=>{if(o.isMesh&&!o.geometry.getAttribute("normal"))o.geometry.computeVertexNormals();});
+                    return gltf.scene;
+                })());
+                visual=(await cache.get(ref)).clone(true);
+                visual.traverse(o=>{
+                    if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();
+                });
+            } catch (_) {fallbackCount++;}
+        }
+        if(!visual)visual=new THREE.Mesh(new THREE.BoxGeometry(...p.size),new THREE.MeshStandardMaterial({color:p.color,roughness:.65}));
+        wrapper.add(visual);
+        wrapper.traverse(o=>{o.userData.partId=p.id;});
+        p.mesh=wrapper;objects.get(p.id).add(wrapper);
     }
     updateExplosion();resetCamera();
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
@@ -75,7 +106,7 @@ function setupGraphics() {
         const r=renderer.domElement.getBoundingClientRect();
         point.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
         ray.setFromCamera(point,camera);
-        const hit=ray.intersectObjects([...parts.values()].map(p=>p.mesh).filter(m=>m.visible),false)[0];
+        const hit=ray.intersectObjects([...parts.values()].map(p=>p.mesh).filter(m=>m.visible),true)[0];
         if(hit)select(hit.object.userData.partId);
     });
     renderer.domElement.addEventListener("webglcontextlost",e=>{
@@ -83,6 +114,7 @@ function setupGraphics() {
     });
     renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
     applyVisibility();
+    return fallbackCount;
 }
 async function start() {
     const response=await fetch("/api/assembly",{headers:{"X-Desktop-Token":token}});
@@ -113,7 +145,7 @@ async function start() {
         for(const value of [number,quantity]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
         bom.append(tr);
     }
-    try {setupGraphics();status.textContent="Baugruppe bereit · "+parts.size+" Komponenten";}
+    try {const fallback=await setupGraphics();status.textContent="Baugruppe bereit · "+parts.size+" Komponenten"+(fallback?" · "+fallback+" Modell-Fallback(s)":"");}
     catch(error){renderer=null;status.textContent="3D nicht verfügbar: "+error.message+". Produktstruktur und Stückliste bleiben nutzbar.";}
     byId("explode").addEventListener("input",updateExplosion);
     byId("reset").addEventListener("click",()=>{byId("explode").value="0";updateExplosion();resetCamera();});
