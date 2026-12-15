@@ -8,6 +8,7 @@ string resourceMime(string path) {
         case ".html": return "text/html; charset=utf-8";
         case ".css": return "text/css; charset=utf-8";
         case ".js": case ".mjs": return "application/javascript; charset=utf-8";
+        case ".pdf": return "application/pdf";
         case ".json": return "application/json";
         case ".svg": return "image/svg+xml";
         case ".png": return "image/png";
@@ -33,5 +34,6 @@ unittest {
     assert(resourceMime("/part.GLB") == "model/gltf-binary");
     assert(resourceMime("/map.geojson") == "application/geo+json");
     assert(resourceMime("/decoder.wasm") == "application/wasm");
+    assert(resourceMime("/document.pdf") == "application/pdf");
     assert(resourceMime("/unknown") == "application/octet-stream");
 }
