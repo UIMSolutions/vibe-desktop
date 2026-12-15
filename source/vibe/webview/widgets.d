@@ -129,11 +129,26 @@ enum widgetEventScript = q"JS
         const button = event.target.closest('button[data-widget-action]');
         if (!button || button.disabled) return;
         const status = document.getElementById('widget-status');
+        const form = button.closest('[data-widget-form]');
+        const data = Object.create(null);
+        if (form) {
+            for (const field of form.querySelectorAll('input[name], select[name], textarea[name]')) {
+                if (field.disabled) continue;
+                if (!field.reportValidity()) return;
+                if (field.type === 'radio' && !field.checked) continue;
+                if (Object.hasOwn(data, field.name)) {
+                    if (status) status.textContent = 'Duplicate field name';
+                    return;
+                }
+                data[field.name] = field.type === 'checkbox' ? field.checked : field.value;
+            }
+        }
         button.disabled = true;
         try {
             const response = await fetch('/api/widgets/action/' + encodeURIComponent(button.dataset.widgetAction), {
                 method: 'POST',
-                headers: {'X-Desktop-Token': token},
+                headers: {'X-Desktop-Token': token, 'Content-Type': 'application/json'},
+                body: JSON.stringify(data),
                 credentials: 'same-origin'
             });
             if (!response.ok) throw new Error('Action failed');
@@ -268,4 +283,69 @@ unittest {
     assert(selectInput("Kind", "kind", options, "b").render().canFind("value=\"b\" selected>&lt;Beta&gt;"));
     assertThrown(selectInput("Kind", "kind", options, "unknown"));
     assertThrown(selectInput("Kind", "kind", [SelectOption("a", "A"), SelectOption("a", "B")]));
+}
+
+/** Scope an action button to named input fields. No native form submission. */
+Widget formFields(Widget[] children...) {
+    return Widget("<div data-widget-form class=\"d-flex flex-column gap-3\">"
+        ~ childrenHtml(children) ~ "</div>");
+}
+
+/// Strict scalar decoding for an explicitly declared field schema.
+struct FieldValues {
+    private import std.json : JSONValue, JSONType, parseJSON;
+    private JSONValue data;
+
+    this(string payload) {
+        enforce(payload.length <= 65536, "Payload too large");
+        data = parseJSON(payload);
+        enforce(data.type == JSONType.object, "Expected JSON object");
+    }
+
+    private JSONValue field(string name) {
+        enforce(name in data.object, "Missing field: " ~ name);
+        return data[name];
+    }
+
+    string text(string name) {
+        auto v = field(name);
+        enforce(v.type == JSONType.string, "Expected text");
+        return v.str;
+    }
+
+    long integer(string name) {
+        auto raw = text(name);
+        enforce(raw.length > 0, "Expected integer");
+        size_t start = raw[0] == '-' ? 1 : 0;
+        enforce(start < raw.length, "Expected integer");
+        foreach (c; raw[start .. $]) enforce(c >= '0' && c <= '9', "Expected integer");
+        return raw.to!long;
+    }
+
+    bool boolean(string name) {
+        auto v = field(name);
+        enforce(v.type == JSONType.true_ || v.type == JSONType.false_, "Expected boolean");
+        return v.type == JSONType.true_;
+    }
+
+    void requireOnly(string[] names) {
+        import std.algorithm.searching : canFind;
+        foreach (key; data.object.keys)
+            enforce(names.canFind(key), "Unexpected field");
+    }
+}
+
+unittest {
+    import std.algorithm.searching : canFind;
+    import std.exception : assertThrown;
+    assert(formFields(textInput("Name", "name"), eventButton("Save", "save")).render().canFind("data-widget-form"));
+    auto fields = FieldValues(`{"name":"Notebook","quantity":"12","active":true}`);
+    fields.requireOnly(["name", "quantity", "active"]);
+    assert(fields.text("name") == "Notebook");
+    assert(fields.integer("quantity") == 12);
+    assert(fields.boolean("active"));
+    assertThrown(fields.integer("name"));
+    assertThrown(fields.text("missing"));
+    assertThrown(fields.requireOnly(["name"]));
+    assertThrown(FieldValues("[]"));
 }
