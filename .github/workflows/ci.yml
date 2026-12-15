@@ -75,6 +75,9 @@ jobs:
           xvfb-run -a dbus-run-session -- python3 examples/model-viewer/test_runtime.py
       - name: Verify embedded Tabler assets at runtime
         run: xvfb-run -a dbus-run-session -- python3 examples/test-tabler-runtime.py
+      - name: Assembly measurement persistence tests
+        working-directory: examples/assembly-viewer
+        run: dub test --compiler=ldc2
       - name: Neko reference domain and SQLite tests
         working-directory: examples/neko-desktop
         run: dub test --compiler=ldc2
