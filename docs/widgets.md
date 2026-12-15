@@ -27,3 +27,15 @@ card("Product", grid(2,
 ## Scoped form submission
 
 Wrap named controls and an eventButton in formFields. The event adapter validates browser constraints and sends a JSON object via the existing protected POST endpoint. Checkbox values are booleans; other controls transmit strings; unchecked radios and disabled fields are omitted. Duplicate names are rejected except unchecked radios. FieldValues decodes strings, integers and booleans, rejects missing fields and supports an explicit allowlist. Applications must independently validate all business constraints and request sizes before reading bodies. The gallery demonstrates an in-memory ProductDraft, not persistent storage. This is one-way submission, not automatic two-way binding.
+
+## Revisioned backend state
+
+Import `vibe.webview.widget_state`. `WidgetState!T` stores a backend-thread-owned value and returns a snapshot with its revision. An update succeeds only if the expected revision matches the current one. Use value types without mutable reference members; snapshots do not deep-copy referenced data. This primitive is not thread-safe, persistent, or automatically connected to the DOM. Keep it on the owning backend thread. HTTP/DOM synchronization will be implemented separately.
+
+```d
+struct Product { string name; long quantity; }
+auto state = new WidgetState!Product(Product("Notebook", 1));
+auto before = state.snapshot();
+assert(state.update(before.revision, Product("Notebook", 2)));
+assert(!state.update(before.revision, Product("Notebook", 3)));
+```
