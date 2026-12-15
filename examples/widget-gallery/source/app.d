@@ -5,7 +5,14 @@ import vibe.webview.resources;
 import vibe.http.router : URLRouter;
 import vibe.vibe;
 
+struct ProductDraft {
+    string name;
+    long quantity;
+    bool active;
+}
+
 URLRouter createRouter() {
+    ProductDraft draft;
     auto resources = new ResourceRegistry;
     resources.addText("/style.css", import("tabler.min.css"));
     resources.addText("/app.js", widgetEventScript);
@@ -13,11 +20,11 @@ URLRouter createRouter() {
         grid(3, metric("Products", "128"), metric("Orders", "24"), metric("Transports", "7")),
         card("Controls", eventButton("Save", "save"), eventStatus("Ready"), button("Unavailable", Tone.secondary, true),
             badge("Active", Tone.success), textInput("Name", "name")),
-        card("Product form", grid(2,
+        card("Product form", formFields(grid(2,
             column(textInput("Name", "product"), numberInput("Quantity", "quantity", 1, true), dateInput("Delivery", "delivery")),
             column(selectInput("Category", "category", [SelectOption("hardware", "Hardware"), SelectOption("software", "Software")], "hardware"),
                 checkbox("Active", "active", true), row(radioButton("Internal", "kind", "internal", true), radioButton("External", "kind", "external")))),
-            textArea("Notes", "notes")),
+            textArea("Notes", "notes"), eventButton("Validate product", "product"))),
         card("Status", alert("All systems ready", Tone.success), progress(75, "Completion")),
         card("Inventory", table(["Product", "Status"], [["Server", "Ready"], ["Client", "Pending"]]))
     ), true), "text/html; charset=utf-8");
@@ -25,6 +32,21 @@ URLRouter createRouter() {
     mountResources(router, resources);
     router.post("/api/widgets/action/save", (req, res) {
         res.writeBody("Save action received", "text/plain");
+    });
+    router.post("/api/widgets/action/product", (req, res) {
+        try {
+            auto fields = FieldValues(req.bodyReader.readAllUTF8());
+            fields.requireOnly(["product", "quantity", "delivery", "category", "active", "kind", "notes"]);
+            auto name = fields.text("product");
+            auto quantity = fields.integer("quantity");
+            if (!name.length || name.length > 200 || quantity < 1 || quantity > 1000000)
+                throw new Exception("Invalid product");
+            draft = ProductDraft(name, quantity, fields.boolean("active"));
+            res.writeBody("Product draft validated: " ~ draft.name, "text/plain");
+        } catch (Exception) {
+            res.statusCode = 400;
+            res.writeBody("Invalid product data", "text/plain");
+        }
     });
     return router;
 }
