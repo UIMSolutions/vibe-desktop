@@ -154,3 +154,118 @@ unittest {
     assertThrown(eventButton("Save", "../save"));
     assert(eventStatus("<unsafe>").render().canFind("&lt;unsafe&gt;"));
 }
+
+/** Responsive layout with equal-width columns from the md breakpoint. */
+Widget grid(uint columns, Widget[] children...) {
+    enforce(columns >= 1 && columns <= 6, "Grid columns must be between 1 and 6");
+    string html = "<div class=\"row row-cols-1 row-cols-md-" ~ columns.to!string ~ " g-3\">";
+    foreach (child; children) html ~= "<div class=\"col\">" ~ child.render() ~ "</div>";
+    return Widget(html ~ "</div>");
+}
+
+/// Horizontal arrangement, wrapping on narrow screens.
+Widget row(Widget[] children...) {
+    return Widget("<div class=\"d-flex flex-wrap align-items-center gap-3\">"
+        ~ childrenHtml(children) ~ "</div>");
+}
+
+/// Vertical arrangement.
+Widget column(Widget[] children...) {
+    return stack(children);
+}
+
+struct SelectOption {
+    string value;
+    string label;
+}
+
+private string fieldName(string name) {
+    enforce(name.length > 0, "Field name required");
+    return escapeHtml(name);
+}
+
+private Widget inputField(string type, string label, string name, string value,
+    bool required, string attributes = "") {
+    return Widget("<label class=\"form-label\">" ~ escapeHtml(label)
+        ~ "<input class=\"form-control\" type=\"" ~ type ~ "\" name=\"" ~ fieldName(name)
+        ~ "\" value=\"" ~ escapeHtml(value) ~ "\"" ~ (required ? " required" : "")
+        ~ attributes ~ "></label>");
+}
+
+/// Integer number field with optional required constraint.
+Widget numberInput(string label, string name, long value = 0, bool required = false) {
+    return inputField("number", label, name, value.to!string, required, " step=\"1\"");
+}
+
+/// ISO date field (empty or YYYY-MM-DD).
+Widget dateInput(string label, string name, string value = "", bool required = false) {
+    if (value.length) {
+        import std.datetime : Date;
+        enforce(value.length == 10 && value[4] == '-' && value[7] == '-', "Invalid date");
+        auto parsed = Date.fromISOExtString(value);
+        enforce(parsed.toISOExtString() == value, "Invalid date");
+    }
+    return inputField("date", label, name, value, required);
+}
+
+Widget textArea(string label, string name, string value = "", uint rows = 4,
+    bool required = false) {
+    enforce(rows >= 1 && rows <= 100, "Textarea rows out of range");
+    return Widget("<label class=\"form-label\">" ~ escapeHtml(label)
+        ~ "<textarea class=\"form-control\" name=\"" ~ fieldName(name)
+        ~ "\" rows=\"" ~ rows.to!string ~ "\"" ~ (required ? " required" : "") ~ ">"
+        ~ "\n" ~ escapeHtml(value) ~ "</textarea></label>");
+}
+
+Widget checkbox(string label, string name, bool checked = false, string value = "true") {
+    return Widget("<label class=\"form-check\"><input class=\"form-check-input\" type=\"checkbox\" name=\""
+        ~ fieldName(name) ~ "\" value=\"" ~ escapeHtml(value) ~ "\""
+        ~ (checked ? " checked" : "") ~ "><span class=\"form-check-label\">"
+        ~ escapeHtml(label) ~ "</span></label>");
+}
+
+Widget radioButton(string label, string name, string value, bool checked = false) {
+    return Widget("<label class=\"form-check\"><input class=\"form-check-input\" type=\"radio\" name=\""
+        ~ fieldName(name) ~ "\" value=\"" ~ escapeHtml(value) ~ "\""
+        ~ (checked ? " checked" : "") ~ "><span class=\"form-check-label\">"
+        ~ escapeHtml(label) ~ "</span></label>");
+}
+
+Widget selectInput(string label, string name, SelectOption[] options,
+    string selected = "", bool required = false) {
+    enforce(options.length > 0, "Select requires options");
+    bool[string] seen;
+    bool matched;
+    string html = "<label class=\"form-label\">" ~ escapeHtml(label)
+        ~ "<select class=\"form-select\" name=\"" ~ fieldName(name) ~ "\""
+        ~ (required ? " required" : "") ~ ">";
+    foreach (option; options) {
+        enforce(option.value !in seen, "Duplicate option value");
+        seen[option.value] = true;
+        bool active = option.value == selected;
+        matched |= active;
+        html ~= "<option value=\"" ~ escapeHtml(option.value) ~ "\""
+            ~ (active ? " selected" : "") ~ ">" ~ escapeHtml(option.label) ~ "</option>";
+    }
+    enforce(matched || !selected.length, "Unknown selected value");
+    return Widget(html ~ "</select></label>");
+}
+
+unittest {
+    import std.algorithm.searching : canFind;
+    import std.exception : assertThrown;
+    assert(grid(2, column(textWidget("A")), textWidget("B")).render().canFind("row-cols-md-2"));
+    assert(row(button("A"), button("B")).render().canFind("flex-wrap"));
+    assertThrown(grid(0, textWidget("A")));
+    assert(numberInput("Count", "count", -2, true).render().canFind("value=\"-2\" required"));
+    assert(dateInput("Date", "date", "2024-02-29").render().canFind("2024-02-29"));
+    assertThrown(dateInput("Date", "date", "bad"));
+    assert(textArea("Notes", "notes", "</textarea>").render().canFind("&lt;/textarea&gt;"));
+    assertThrown(textArea("Notes", "notes", "", 0));
+    assert(checkbox("Active", "active", true).render().canFind(" checked"));
+    assert(radioButton("A", "kind", "a", true).render().canFind(" checked"));
+    auto options = [SelectOption("a", "Alpha"), SelectOption("b", "<Beta>")];
+    assert(selectInput("Kind", "kind", options, "b").render().canFind("value=\"b\" selected>&lt;Beta&gt;"));
+    assertThrown(selectInput("Kind", "kind", options, "unknown"));
+    assertThrown(selectInput("Kind", "kind", [SelectOption("a", "A"), SelectOption("a", "B")]));
+}
