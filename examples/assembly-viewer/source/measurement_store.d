@@ -72,9 +72,12 @@ final class MeasurementStore {
 }
 
 unittest {
-    import std.file : tempDir, mkdirTemp, rmdirRecurse;
+    import std.file : tempDir, mkdir, rmdirRecurse;
     import std.path : buildPath;
-    auto dir=mkdirTemp(buildPath(tempDir(),"vibe-measurements-"));
+    import std.uuid : randomUUID;
+    import std.conv : to;
+    auto dir=buildPath(tempDir(),"vibe-measurements-" ~ randomUUID().to!string);
+    mkdir(dir);
     scope(exit) rmdirRecurse(dir);
     auto path=buildPath(dir,"measurements.sqlite");
     auto store=new MeasurementStore(path,"ASM");
