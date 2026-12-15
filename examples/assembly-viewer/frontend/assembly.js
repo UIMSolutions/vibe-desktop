@@ -10,6 +10,67 @@ const parts=new Map(), rows=new Map(), objects=new Map();
 let graph=[];
 let selected=null, renderer=null, camera=null, controls=null, scene=null;
 let isolated=false;
+let picks=[], measureGroup=null, revision=0;
+const measureMode=byId("measure-mode"), measurement=byId("measurement");
+function clearMeasurement() {
+    ++revision; picks=[];
+    if(measureGroup) {
+        for(const child of [...measureGroup.children]) {
+            measureGroup.remove(child);child.geometry.dispose();child.material.dispose();
+        }
+    }
+    measurement.textContent=measureMode.value==="select"?"Messwerkzeug inaktiv":"Messpunkte auf sichtbaren Bauteilen auswählen.";
+}
+function worldPoints() {
+    scene.updateMatrixWorld(true);
+    return picks.map(p=>p.object.localToWorld(p.local.clone()));
+}
+async function refreshMeasurement() {
+    const current=++revision;
+    if(!measureGroup||!picks.length)return;
+    for(const child of [...measureGroup.children]){
+        measureGroup.remove(child);child.geometry.dispose();child.material.dispose();
+    }
+    if(picks.some(p=>!p.object.visible)){
+        measurement.textContent="Messpunkte ausgeblendet.";return;
+    }
+    const points=worldPoints();
+    for(const point of points){
+        const marker=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),new THREE.MeshBasicMaterial({color:0xfacc15,depthTest:false}));
+        marker.position.copy(point);marker.renderOrder=10;measureGroup.add(marker);
+    }
+    if(points.length>=2){
+        const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0xfacc15,depthTest:false}));
+        line.renderOrder=9;measureGroup.add(line);
+    }
+    const kind=measureMode.value, required=kind==="angle"?3:2;
+    if(points.length!==required){measurement.textContent=points.length+" / "+required+" Messpunkte";return;}
+    const scale=Number(byId("unit-scale").value);
+    if(kind==="distance"&&(!Number.isFinite(scale)||scale<.000001||scale>1000000)){
+        measurement.textContent="Ungültiger Maßstab.";return;
+    }
+    const body=new URLSearchParams({kind,a:JSON.stringify(points[0].toArray()),b:JSON.stringify(points[1].toArray())});
+    if(required===3)body.set("c",JSON.stringify(points[2].toArray()));
+    measurement.textContent="Berechnung …";
+    try{
+        const res=await fetch("/api/measure",{method:"POST",headers:{"X-Desktop-Token":token},body});
+        if(!res.ok)throw Error("HTTP "+res.status);
+        const result=await res.json();
+        if(current!==revision)return;
+        measurement.textContent=kind==="angle"?(result.value*180/Math.PI).toFixed(2)+"°":(result.value*scale).toFixed(3)+" mm (gesetzter Maßstab)";
+    }catch(e){if(current===revision)measurement.textContent="Messung nicht möglich: "+e.message;}
+}
+function pickMeasurement(hit){
+    const object=parts.get(hit.object.userData.partId)?.mesh;
+    if(!object)return;
+    const required=measureMode.value==="angle"?3:2;
+    if(picks.length===required)clearMeasurement();
+    picks.push({object,local:object.worldToLocal(hit.point.clone())});
+    void refreshMeasurement();
+}
+measureMode.addEventListener("change",clearMeasurement);
+byId("measure-clear").addEventListener("click",clearMeasurement);
+byId("unit-scale").addEventListener("change",()=>void refreshMeasurement());
 function select(id) {
     selected=parts.get(id)||null;
     for(const [key,p] of parts) {
@@ -36,10 +97,12 @@ function applyVisibility() {
         const visible=p.visible&&(!isolated||p===selected);
         if(p.mesh) p.mesh.visible=visible;
     }
+    void refreshMeasurement();
 }
 function updateExplosion() {
     const factor=Number(byId("explode").value);
     for(const p of parts.values()) if(p.mesh) p.mesh.position.set(...p.explode.map(v=>factor*v));
+    void refreshMeasurement();
 }
 function resetCamera() {
     if(!camera)return;
@@ -51,6 +114,7 @@ async function setupGraphics() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     host.append(renderer.domElement);
     scene=new THREE.Scene();scene.background=new THREE.Color(0x101827);
+    measureGroup=new THREE.Group();scene.add(measureGroup);
     camera=new THREE.PerspectiveCamera(42,1,.1,100);
     controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
     scene.add(new THREE.HemisphereLight(0xffffff,0x4d637a,2));
@@ -107,13 +171,14 @@ async function setupGraphics() {
         point.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
         ray.setFromCamera(point,camera);
         const hit=ray.intersectObjects([...parts.values()].map(p=>p.mesh).filter(m=>m.visible),true)[0];
-        if(hit)select(hit.object.userData.partId);
+        if(hit){if(measureMode.value==='select')select(hit.object.userData.partId);else pickMeasurement(hit);}
     });
     renderer.domElement.addEventListener("webglcontextlost",e=>{
-        e.preventDefault();renderer.setAnimationLoop(null);status.textContent="Grafikkontext verloren. Anwendung neu starten.";
+        e.preventDefault();renderer.setAnimationLoop(null);status.textContent="Grafikkontext verloren. Anwendung neu starten.";measureMode.disabled=true;clearMeasurement();
     });
     renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
     applyVisibility();
+    measureMode.disabled=false;
     return fallbackCount;
 }
 async function start() {
