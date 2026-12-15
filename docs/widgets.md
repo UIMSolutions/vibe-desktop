@@ -23,3 +23,7 @@ card("Product", grid(2,
 ```
 
 `grid` accepts one to six columns from the medium breakpoint, stacking on narrow screens. `row` wraps and `column` is a vertical stack. Additional controls include radioButton and selectInput (with SelectOption values). Number fields accept integer initial values; date fields validate ISO dates. Required flags are browser constraints only; server-side validation and submission/data binding are not yet provided. The gallery demonstrates rendering and local input interactions, not persistence.
+
+## Scoped form submission
+
+Wrap named controls and an eventButton in formFields. The event adapter validates browser constraints and sends a JSON object via the existing protected POST endpoint. Checkbox values are booleans; other controls transmit strings; unchecked radios and disabled fields are omitted. Duplicate names are rejected except unchecked radios. FieldValues decodes strings, integers and booleans, rejects missing fields and supports an explicit allowlist. Applications must independently validate all business constraints and request sizes before reading bodies. The gallery demonstrates an in-memory ProductDraft, not persistent storage. This is one-way submission, not automatic two-way binding.
