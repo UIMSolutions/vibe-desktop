@@ -85,10 +85,11 @@ Widget table(string[] headers, string[][] rows) {
 }
 
 /// Serve via ResourceRegistry; the CSS is supplied by the existing embedded asset pipeline.
-string widgetPage(string title, Widget body) {
+string widgetPage(string title, Widget body, bool events = false) {
     return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         ~ "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         ~ "<title>" ~ escapeHtml(title) ~ "</title><link rel=\"stylesheet\" href=\"/style.css\">"
+        ~ (events ? "<script src=\"/app.js\" defer></script>" : "")
         ~ "</head><body><main class=\"container-xl py-4\"><h1>" ~ escapeHtml(title)
         ~ "</h1>" ~ body.render() ~ "</main></body></html>";
 }
@@ -104,4 +105,52 @@ unittest {
     assert(table(["Name"], [["<unsafe>"]]).render().canFind("&lt;unsafe&gt;"));
     assertThrown(table(["Name"], [["one", "two"]]));
     assertThrown(progress(101, "Invalid"));
+}
+
+Widget eventButton(string label, string action, Tone tone = Tone.primary) {
+    enforce(action.length > 0, "Action required");
+    foreach (c; action)
+        enforce((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-', "Invalid action");
+    return Widget("<button type=\"button\" class=\"btn btn-" ~ tone.to!string
+        ~ "\" data-widget-action=\"" ~ action ~ "\">" ~ escapeHtml(label) ~ "</button>");
+}
+
+Widget eventStatus(string message = "") {
+    return Widget("<p role=\"status\" id=\"widget-status\">" ~ escapeHtml(message) ~ "</p>");
+}
+
+/// Optional event adapter. Serve as /app.js, never inline.
+enum widgetEventScript = q"JS
+(() => {
+    'use strict';
+    const token = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname + location.search);
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-widget-action]');
+        if (!button || button.disabled) return;
+        const status = document.getElementById('widget-status');
+        button.disabled = true;
+        try {
+            const response = await fetch('/api/widgets/action/' + encodeURIComponent(button.dataset.widgetAction), {
+                method: 'POST',
+                headers: {'X-Desktop-Token': token},
+                credentials: 'same-origin'
+            });
+            if (!response.ok) throw new Error('Action failed');
+            if (status) status.textContent = await response.text();
+        } catch {
+            if (status) status.textContent = 'Action failed';
+        } finally {
+            button.disabled = false;
+        }
+    });
+})();
+JS";
+
+unittest {
+    import std.algorithm.searching : canFind;
+    import std.exception : assertThrown;
+    assert(eventButton("Save", "save").render().canFind("data-widget-action=\"save\""));
+    assertThrown(eventButton("Save", "../save"));
+    assert(eventStatus("<unsafe>").render().canFind("&lt;unsafe&gt;"));
 }
