@@ -59,7 +59,7 @@ jobs:
           node-version: '22'
       - name: Build business desktop examples
         run: |
-          for example in standalone protected-rest clipboard dispatcher tabler-dashboard product-management sqlite-notes offline-application websocket-monitor master-detail transport-management hexagonal-application neko-desktop graphics-2d graphics-3d svg-editor charts-dashboard; do
+          for example in standalone protected-rest clipboard dispatcher tabler-dashboard product-management sqlite-notes offline-application websocket-monitor master-detail transport-management hexagonal-application neko-desktop graphics-2d graphics-3d model-viewer svg-editor charts-dashboard; do
             (cd "examples/$example" && dub build --compiler=ldc2) || exit 1
           done
       - name: Check graphics JavaScript syntax
@@ -68,6 +68,10 @@ jobs:
           node --check examples/graphics-3d/assets/app.js
           node --check examples/svg-editor/assets/app.js
           node --check examples/charts-dashboard/.dub/charts/app.js
+      - name: Validate embedded model viewer bundle and GLB
+        run: |
+          node --check examples/model-viewer/.dub/viewer/app.js
+          xvfb-run -a dbus-run-session -- python3 examples/model-viewer/test_runtime.py
       - name: Verify embedded Tabler assets at runtime
         run: xvfb-run -a dbus-run-session -- python3 examples/test-tabler-runtime.py
       - name: Neko reference domain and SQLite tests
