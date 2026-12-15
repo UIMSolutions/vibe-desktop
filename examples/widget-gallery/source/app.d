@@ -24,7 +24,7 @@ URLRouter createRouter() {
             column(textInput("Name", "product"), numberInput("Quantity", "quantity", 1, true), dateInput("Delivery", "delivery")),
             column(selectInput("Category", "category", [SelectOption("hardware", "Hardware"), SelectOption("software", "Software")], "hardware"),
                 checkbox("Active", "active", true), row(radioButton("Internal", "kind", "internal", true), radioButton("External", "kind", "external")))),
-            textArea("Notes", "notes"), eventButton("Validate product", "product"))),
+            textArea("Notes", "notes"), formErrors(), eventButton("Validate product", "product"))),
         card("Status", alert("All systems ready", Tone.success), progress(75, "Completion")),
         card("Inventory", table(["Product", "Status"], [["Server", "Ready"], ["Client", "Pending"]]))
     ), true), "text/html; charset=utf-8");
@@ -39,10 +39,19 @@ URLRouter createRouter() {
             fields.requireOnly(["product", "quantity", "delivery", "category", "active", "kind", "notes"]);
             auto name = fields.text("product");
             auto quantity = fields.integer("quantity");
-            if (!name.length || name.length > 200 || quantity < 1 || quantity > 1000000)
-                throw new Exception("Invalid product");
-            draft = ProductDraft(name, quantity, fields.boolean("active"));
-            res.writeBody("Product draft validated: " ~ draft.name, "text/plain");
+            WidgetValidation result;
+            if (!name.length || name.length > 200)
+                result.reject("product", "Name must contain 1 to 200 characters");
+            if (quantity < 1 || quantity > 1000000)
+                result.reject("quantity", "Quantity must be between 1 and 1000000");
+            if (result.valid()) {
+                draft = ProductDraft(name, quantity, fields.boolean("active"));
+                result.message = "Product draft validated: " ~ draft.name;
+            } else {
+                res.statusCode = 400;
+                result.message = "Check product fields";
+            }
+            res.writeBody(result.toJson(), "application/json");
         } catch (Exception) {
             res.statusCode = 400;
             res.writeBody("Invalid product data", "text/plain");
