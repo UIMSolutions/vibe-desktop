@@ -1,0 +1,5 @@
+name "vibe-webview-assembly-viewer"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets" ".dub/viewer"
+preGenerateCommands "sh \"$PACKAGE_DIR/prepare.sh\"" platform="linux"

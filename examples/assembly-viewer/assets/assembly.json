@@ -1,0 +1,156 @@
+{
+  "id": "ASM-100",
+  "name": "Demonstrations-Pumpenbaugruppe",
+  "groups": [
+    {
+      "id": "G1",
+      "name": "Gehäuse",
+      "parts": [
+        {
+          "id": "P1",
+          "number": "100-01",
+          "name": "Grundplatte",
+          "material": "Stahl",
+          "position": [
+            0,
+            -0.8,
+            0
+          ],
+          "size": [
+            4,
+            0.3,
+            2.4
+          ],
+          "explode": [
+            0,
+            -1.2,
+            0
+          ],
+          "color": 5277600
+        },
+        {
+          "id": "P2",
+          "number": "100-02",
+          "name": "Pumpengehäuse",
+          "material": "Aluminium",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            2.2,
+            1.3,
+            1.5
+          ],
+          "explode": [
+            0,
+            0,
+            0
+          ],
+          "color": 5670570
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "name": "Antrieb",
+      "parts": [
+        {
+          "id": "P3",
+          "number": "100-03",
+          "name": "Motor",
+          "material": "Stahl",
+          "position": [
+            -1.6,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "explode": [
+            -2,
+            0,
+            0
+          ],
+          "color": 3127680
+        },
+        {
+          "id": "P4",
+          "number": "100-04",
+          "name": "Kupplung",
+          "material": "Stahl",
+          "position": [
+            -1,
+            0,
+            0
+          ],
+          "size": [
+            0.3,
+            0.55,
+            0.55
+          ],
+          "explode": [
+            -1,
+            0,
+            0
+          ],
+          "color": 14073152
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "name": "Abdeckung",
+      "parts": [
+        {
+          "id": "P5",
+          "number": "100-05",
+          "name": "Deckel",
+          "material": "Aluminium",
+          "position": [
+            0,
+            0.8,
+            0
+          ],
+          "size": [
+            2.3,
+            0.2,
+            1.6
+          ],
+          "explode": [
+            0,
+            1.8,
+            0
+          ],
+          "color": 10066329
+        },
+        {
+          "id": "P6",
+          "number": "100-06",
+          "name": "Flansch",
+          "material": "Stahl",
+          "position": [
+            1.35,
+            0,
+            0
+          ],
+          "size": [
+            0.5,
+            1.1,
+            1.1
+          ],
+          "explode": [
+            2,
+            0,
+            0
+          ],
+          "color": 8899276
+        }
+      ]
+    }
+  ]
+}
