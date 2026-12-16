@@ -19,6 +19,7 @@ URLRouter createRouter() {
     });
     return router;
 }
+
 void main() {
     DesktopSettings settings;
     settings.title = "Offline 3D Model Viewer";
