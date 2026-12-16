@@ -1,5 +1,14 @@
 // Restricted OOXML preview. No archive extraction to disk or external relationships.
 const limit = 8 * 1024 * 1024;
+const crcTable = Uint32Array.from({length:256}, (_, n) => {
+    for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
+    return n>>>0;
+});
+function crc32(bytes) {
+    let c=0xffffffff;
+    for(const byte of bytes) c=(c>>>8)^crcTable[(c^byte)&255];
+    return (c^0xffffffff)>>>0;
+}
 export async function officePreview(buffer, kind) {
     const bytes = new Uint8Array(buffer), v = new DataView(buffer);
     const u16 = i => v.getUint16(i, true), u32 = i => v.getUint32(i, true);
@@ -17,11 +26,11 @@ export async function officePreview(buffer, kind) {
     for (let i=0; i<count; i++) {
         require(pos + 46 <= end && u32(pos) === 0x02014b50);
         const flags = u16(pos+8), method = u16(pos+10), compressed = u32(pos+20),
-            length = u32(pos+24), n = u16(pos+28), extra = u16(pos+30), comment = u16(pos+32), offset = u32(pos+42);
+            crc = u32(pos+16), length = u32(pos+24), n = u16(pos+28), extra = u16(pos+30), comment = u16(pos+32), offset = u32(pos+42);
         require(pos+46+n+extra+comment <= end && u16(pos+34) === 0);
         const name = decoder.decode(bytes.subarray(pos+46,pos+46+n));
         require(!entries.has(name));
-        entries.set(name,{flags,method,compressed,length,offset});
+        entries.set(name,{flags,method,compressed,length,offset,crc});
         pos += 46+n+extra+comment;
     }
     require(pos === end);
@@ -30,6 +39,8 @@ export async function officePreview(buffer, kind) {
         const e = entries.get(name); require(e && !(e.flags & 1) && e.length <= limit && total+e.length <= 24*1024*1024);
         const o=e.offset;
         require(o+30<=start && u32(o)===0x04034b50 && u16(o+8)===e.method && !(u16(o+6)&1));
+        require(u16(o+6)===e.flags);
+        if (!(e.flags & 8)) require(u32(o+14)===e.crc && u32(o+18)===e.compressed && u32(o+22)===e.length);
         const n=u16(o+26), extra=u16(o+28), from=o+30+n+extra;
         require(from+e.compressed<=start && decoder.decode(bytes.subarray(o+30,o+30+n))===name);
         const input=bytes.subarray(from,from+e.compressed);
@@ -48,6 +59,7 @@ export async function officePreview(buffer, kind) {
                 require(at===output.length);
             } finally { await reader.cancel(); reader.releaseLock(); }
         }
+        require(crc32(output)===e.crc);
         total+=output.length;
         const text=decoder.decode(output);
         require(!/<!\s*(DOCTYPE|ENTITY)/i.test(text));
