@@ -1,4 +1,4 @@
-import {officePreview} from '/office.mjs';
+import {officePreview, wordPreview} from '/office.mjs';
 const token = location.hash.slice(1);
 const headers = {'X-Desktop-Token':token};
 try {
@@ -9,6 +9,9 @@ try {
     const check = (v,m) => {if(!v) throw Error(m);};
     for (const key of ['word','stored'])
         check((await officePreview(data(key),'docx')).includes('Grüße & Neko'),key);
+    const blocks=await wordPreview(data('formatted'));
+    check(blocks.length===2 && blocks[0].heading===1 && blocks[0].runs[0].bold &&
+        blocks[0].runs[0].text==='Heading' && blocks[1].rows[0][0][0].runs[0].text==='Cell','Word structure');
     const sheet = await officePreview(data('sheet'),'xlsx');
     check(sheet.includes('A1: Notebook') && sheet.includes('B1: 12'),'sheet');
     const slides = await officePreview(data('slides'),'pptx');
