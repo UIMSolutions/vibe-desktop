@@ -14,7 +14,13 @@ def archive(parts, method=zipfile.ZIP_DEFLATED):
     return buf.getvalue()
 
 word = {"word/document.xml": '<document xmlns="urn:test"><p><t>Grüße &amp; Neko</t></p></document>'}
+def odf(body):
+    return '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:body>'+body+'</office:body></office:document-content>'
 fixtures = {
+    "odt": archive({"content.xml":odf('<office:text><text:h text:outline-level="2">Heading</text:h><text:p>Grüße</text:p></office:text>')}),
+    "ods": archive({"content.xml":odf('<office:spreadsheet><table:table table:name="Inventory"><table:table-row table:number-rows-repeated="2"><table:table-cell table:number-columns-repeated="2" office:value="12"/></table:table-row></table:table></office:spreadsheet>')}),
+    "odp": archive({"content.xml":odf('<office:presentation><draw:page draw:name="One"><text:p>First</text:p></draw:page><draw:page draw:name="Two"><text:p>Second</text:p></draw:page></office:presentation>')}),
+    "ods_expansion": archive({"content.xml":odf('<office:spreadsheet><table:table><table:table-row table:number-rows-repeated="100001"><table:table-cell office:value="1"/></table:table-row></table:table></office:spreadsheet>')}),
     "word": archive(word),
     "formatted": archive({"word/document.xml": '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Heading</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>'}),
     "stored": archive(word, zipfile.ZIP_STORED),
