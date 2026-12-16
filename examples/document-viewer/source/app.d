@@ -9,6 +9,7 @@ URLRouter createRouter() {
     auto assets = new ResourceRegistry;
     assets.addText("/", documentViewerPage());
     assets.addText("/app.js", import("document.js"));
+    assets.addText("/office.mjs", import("office.mjs"));
     assets.addText("/style.css", import("style.css"));
     assets.addText("/pdf.mjs", import("pdf.mjs"));
     assets.addText("/pdf.worker.mjs", import("pdf.worker.mjs"));
