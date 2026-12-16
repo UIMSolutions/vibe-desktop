@@ -129,24 +129,25 @@ $('document-file').addEventListener('change', () => run(async () => {
     await reset();
     if (file.size > 50 * 1024 * 1024) throw new Error('File too large');
     const ext = file.name.split('.').pop().toLowerCase();
-    if (ext==='docx') {
-        const blocks=await wordPreview(await file.arrayBuffer());
+    if (['docx','odt'].includes(ext)) {
+        const data=await file.arrayBuffer();
+        const blocks=ext==='odt'?await officePreview(data,ext,true):await wordPreview(data);
         renderWord(blocks,$('word-panel'));
         $('word-panel').hidden=false; textOpen=true;
         $('page').textContent='1 / 1'; $('status').textContent=file.name+' — structured content preview';
         return;
     }
-    if (ext==='xlsx') {
+    if (['xlsx','ods'].includes(ext)) {
         workbook=await officePreview(await file.arrayBuffer(),ext,true);
         workbook.forEach((sheet,i)=>{
             const option=document.createElement('option'); option.value=String(i);
-            option.textContent=sheet.name.split('/').pop(); $('sheet-select').append(option);
+            option.textContent=ext==='ods'?sheet.name:sheet.name.split('/').pop(); $('sheet-select').append(option);
         });
         $('sheet-panel').hidden=false; textOpen=true;
         $('page').textContent='1 / 1'; $('status').textContent=file.name+' — cached cell values';
         renderSheet(); return;
     }
-    if (ext==='pptx') {
+    if (['pptx','odp'].includes(ext)) {
         createPresentationViewer($('presentation-panel'),await officePreview(await file.arrayBuffer(),ext,true));
         $('presentation-panel').hidden = false; textOpen = true;
         $('page').textContent = 'Presentation'; $('status').textContent = file.name + ' — slide text preview';
