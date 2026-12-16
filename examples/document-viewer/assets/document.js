@@ -1,3 +1,4 @@
+import { officePreview } from '/office.mjs';
 import { getDocument, GlobalWorkerOptions } from '/pdf.mjs';
 GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 const $ = id => document.getElementById(id);
@@ -65,6 +66,12 @@ $('document-file').addEventListener('change', () => run(async () => {
     await reset();
     if (file.size > 50 * 1024 * 1024) throw new Error('File too large');
     const ext = file.name.split('.').pop().toLowerCase();
+    if (['docx','xlsx','pptx'].includes(ext)) {
+        $('document-text').textContent = await officePreview(await file.arrayBuffer(), ext);
+        $('document-text').hidden = false; textOpen = true;
+        $('page').textContent = '1 / 1'; $('status').textContent = file.name + ' — content preview';
+        return;
+    }
     if (['txt','md','csv','json','xml','html','htm','log'].includes(ext)) {
         if (file.size > 2 * 1024 * 1024) throw new Error('Text too large');
         const value = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
