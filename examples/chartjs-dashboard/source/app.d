@@ -1,21 +1,40 @@
 module app;
 import vibe.webview;
 import vibe.webview.chartjs;
+import vibe.webview.chartwidgets;
 import vibe.webview.resources;
 import vibe.http.router : URLRouter;
 import vibe.http.server : HTTPServerRequest, HTTPServerResponse;
+import std.string : replace;
+ChartDashboard dashboard() {
+    auto sales = ChartConfig(ChartKind.bar, ["Jan", "Feb", "Mar", "Apr"],
+        [ChartSeries("Planned", [25.0, 30.0, 28.0, 40.0], ["#206bc4"]),
+         ChartSeries("Completed", [22.0, 26.0, 25.0, 34.0], ["#2fb344"])]);
+    auto trend = ChartConfig(ChartKind.line, ["Jan", "Feb", "Mar", "Apr"],
+        [ChartSeries("Completed", [22.0, 26.0, 25.0, 34.0], ["#2fb344"])]);
+    return ChartDashboard([
+        ChartCard(ChartWidget("delivery", "Monthly delivery", sales.toJson())),
+        ChartCard(ChartWidget("trend", "Delivery trend", trend.toJson(), true)),
+        ChartCard(ChartWidget("mix", "Plan and actual", mixedChart(["Jan", "Feb"],
+            [MixedSeries(ChartKind.bar, ChartSeries("Actual", [22.0, 26.0], ["#206bc4"])),
+             MixedSeries(ChartKind.line, ChartSeries("Plan", [25.0, 30.0], ["#2fb344"]))]))),
+        ChartCard(ChartWidget("points", "Measurements", scatterChart([
+            ScatterSeries("Samples", [ChartPoint(1, 2), ChartPoint(2, 4), ChartPoint(3, 5)], "#206bc4")])))
+    ]);
+}
 URLRouter createRouter() {
     auto router = new URLRouter;
     auto assets = new ResourceRegistry;
-    assets.addText("/", import("index.html"));
+    assets.addText("/", import("index.html").replace("<!--CHARTS-->", dashboard().render()));
     assets.addText("/app.js", import("chart.umd.js") ~ "\n;\n" ~ import("app.js"));
     assets.addText("/style.css", import("tabler.min.css"));
     mountResources(router, assets);
     router.get("/api/chart", (HTTPServerRequest req, HTTPServerResponse res) {
-        auto chart = ChartConfig(ChartKind.bar, ["Jan", "Feb", "Mar", "Apr"],
-            [ChartSeries("Planned", [25.0, 30.0, 28.0, 40.0], ["#206bc4"]),
-             ChartSeries("Completed", [22.0, 26.0, 25.0, 34.0], ["#2fb344"])]);
-        res.writeBody(chart.toJson().toString(), "application/json");
+        res.writeBody(dashboard().cards[0].widget.config.toString(), "application/json");
+    });
+    router.get("/api/dashboard", (HTTPServerRequest req, HTTPServerResponse res) {
+        auto model = dashboard();
+        res.writeBody(model.toJson().toString(), "application/json");
     });
     router.get("/api/licenses", (HTTPServerRequest req, HTTPServerResponse res) {
         res.writeBody(import("licenses.txt"), "text/plain");
