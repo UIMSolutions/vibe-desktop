@@ -45,7 +45,7 @@ package struct RequestPolicy {
         if ((method == "GET" || method == "HEAD") &&
             (path == "/" || path == "/index.html" ||
              path == "/app.js" || path == "/style.css" ||
-             path == "/pdf.mjs" || path == "/pdf.worker.mjs" || path == "/office.mjs")) return 200;
+             path == "/pdf.mjs" || path == "/pdf.worker.mjs" || path == "/office.mjs" || path == "/presentation.mjs")) return 200;
         return tokenMatches(token, suppliedToken) ? 200 : 401;
     }
 }
