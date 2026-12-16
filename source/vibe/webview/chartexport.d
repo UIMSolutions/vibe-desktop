@@ -57,5 +57,7 @@ unittest {
     auto csv = chartCsv(c);
     assert(csv.indexOf("\"A,\"\"B\",\"'=1+1\",,-2") >= 0);
     auto point = bubbleChart([BubbleSeries("A", [BubblePoint(1, 2, 3)], "")]);
-    assert(chartCsv(point).indexOf("\"A\",\"\",1,2,3") >= 0);
+    auto expected = "\"A\",\"\"," ~ JSONValue(1.0).toString() ~ "," ~
+        JSONValue(2.0).toString() ~ "," ~ JSONValue(3.0).toString() ~ "\r\n";
+    assert(chartCsv(point).indexOf(expected) >= 0);
 }
