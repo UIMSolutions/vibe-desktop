@@ -15,3 +15,7 @@ Run the native Office parser regression suite with `python3 tests/office-preview
 ## Structured Word preview
 
 `wordPreview(buffer)` returns bounded paragraph and table blocks with direct bold, italic and underline formatting and conventional Heading1–Heading6 styles. The UI creates only fixed DOM elements and text nodes. This is not a layout engine: lists, nested tables, hyperlinks, images, style inheritance, pagination and other unsupported constructs are not reconstructed. Native parser regression assertions cover a heading, bold text and a table cell. Full UI tests remain outstanding.
+
+## Structured spreadsheet preview
+
+The XLSX renderer now supports a structured workbook model via officePreview(buffer, 'xlsx', true). The original text API remains available. The viewer presents cached cell values in a read-only Tabler table, with column labels, row labels, worksheet selection and case-insensitive row filtering. It renders up to 200 matching rows and 100 populated columns, with explicit counts. Parsing is bounded to 100,000 cells and 2 MiB of accumulated cell/address text, in addition to the existing archive limits. Worksheet names are internal filenames, not workbook display names. Empty rows/columns, formulas, number/date formats, merged cells and charts are not reconstructed. All visible cell contents use textContent. Structured model regression assertions run in native WebKit; full table UI automation is still outstanding.
