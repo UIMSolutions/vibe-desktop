@@ -102,6 +102,8 @@ jobs:
         run: |
           dub build --compiler=ldc2
           python3 test_runner.py
+      - name: Office preview WebKit regression tests
+        run: python3 tests/office-preview/test_runner.py
       - name: Native clipboard integration
         working-directory: tests/clipboard
         run: |

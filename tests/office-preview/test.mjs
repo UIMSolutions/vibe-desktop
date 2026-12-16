@@ -1,0 +1,25 @@
+import {officePreview} from '/office.mjs';
+const token = location.hash.slice(1);
+const headers = {'X-Desktop-Token':token};
+try {
+    const response = await fetch('/api/fixtures', {headers});
+    if (!response.ok) throw Error('Fixture fetch failed');
+    const fixtures = await response.json();
+    const data = key => Uint8Array.from(atob(fixtures[key]), c=>c.charCodeAt(0)).buffer;
+    const check = (v,m) => {if(!v) throw Error(m);};
+    for (const key of ['word','stored'])
+        check((await officePreview(data(key),'docx')).includes('Grüße & Neko'),key);
+    const sheet = await officePreview(data('sheet'),'xlsx');
+    check(sheet.includes('A1: Notebook') && sheet.includes('B1: 12'),'sheet');
+    const slides = await officePreview(data('slides'),'pptx');
+    check(slides.includes('First') && slides.indexOf('First') < slides.indexOf('Second'),'slides');
+    for (const key of ['malformed','entity','oversized','truncated','crc']) {
+        let rejected=false;
+        try {await officePreview(data(key),'docx');} catch {rejected=true;}
+        check(rejected,'Expected rejection: '+key);
+    }
+    await fetch('/api/pass',{method:'POST',headers});
+} catch(e) {
+    console.error(String(e));
+    await fetch('/api/fail',{method:'POST',headers});
+}
