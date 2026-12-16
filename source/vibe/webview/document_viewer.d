@@ -1,0 +1,52 @@
+module vibe.webview.document_viewer;
+
+import std.path : extension;
+import std.string : toLower;
+
+enum DocumentKind { unsupported, pdf, image, text }
+
+/// Display formats supported by the local viewer; extension is only a hint.
+DocumentKind documentKind(string filename) {
+    switch (filename.extension.toLower()) {
+        case ".pdf": return DocumentKind.pdf;
+        case ".png": case ".jpg": case ".jpeg": case ".webp":
+        case ".gif": case ".bmp": return DocumentKind.image;
+        case ".txt": case ".md": case ".csv": case ".json":
+        case ".xml": case ".html": case ".htm": case ".log":
+            return DocumentKind.text;
+        default: return DocumentKind.unsupported;
+    }
+}
+
+/// One viewer per page. Serve the corresponding local frontend adapter.
+enum documentViewerMarkup = q"HTML
+<section class="card"><div class="card-body">
+<label for="document-file" class="form-label">Open local document</label>
+<input id="document-file" class="form-control" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.txt,.md,.csv,.json,.xml,.html,.htm,.log">
+<div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+<button id="prev" class="btn" disabled>Previous</button><button id="next" class="btn" disabled>Next</button>
+<span id="page" aria-live="polite">0 / 0</span>
+<button id="minus" class="btn" disabled>Zoom -</button><button id="plus" class="btn" disabled>Zoom +</button>
+<button id="rotate" class="btn" disabled>Rotate</button><button id="close" class="btn" disabled>Close</button>
+</div><p id="status" role="status" class="mt-2">Select a document.</p>
+<div class="overflow-auto bg-secondary-lt p-2"><canvas id="canvas" aria-label="Document page" hidden></canvas><pre id="document-text" hidden></pre></div>
+</div></section>
+HTML";
+
+string documentViewerPage() {
+    return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        ~ "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        ~ "<title>Document Viewer</title><link rel=\"stylesheet\" href=\"/style.css\"></head>"
+        ~ "<body><main class=\"container-xl py-3\"><h1>Document Viewer</h1>"
+        ~ documentViewerMarkup ~ "</main><script type=\"module\" src=\"/app.js\"></script></body></html>";
+}
+
+unittest {
+    import std.algorithm.searching : canFind;
+    assert(documentKind("Report.PDF") == DocumentKind.pdf);
+    assert(documentKind("photo.png") == DocumentKind.image);
+    assert(documentKind("page.html") == DocumentKind.text);
+    assert(documentKind("file.svg") == DocumentKind.unsupported);
+    assert(documentKind("file.docx") == DocumentKind.unsupported);
+    assert(documentViewerPage().canFind("document-file"));
+}
