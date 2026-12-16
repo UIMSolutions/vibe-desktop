@@ -32,7 +32,7 @@ enum documentViewerMarkup = q"HTML
 <button id="minus" class="btn" disabled>Zoom -</button><button id="plus" class="btn" disabled>Zoom +</button>
 <button id="rotate" class="btn" disabled>Rotate</button><button id="close" class="btn" disabled>Close</button>
 </div><p id="status" role="status" class="mt-2">Select a document.</p>
-<div class="overflow-auto bg-secondary-lt p-2"><canvas id="canvas" aria-label="Document page" hidden></canvas><pre id="document-text" hidden></pre></div>
+<div class="overflow-auto bg-secondary-lt p-2"><canvas id="canvas" aria-label="Document page" hidden></canvas><pre id="document-text" hidden></pre><article id="word-panel" class="card card-body" hidden></article></div>
 </div></section>
 HTML";
 
