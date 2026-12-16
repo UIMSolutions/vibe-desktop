@@ -19,3 +19,7 @@ Run the native Office parser regression suite with `python3 tests/office-preview
 ## Structured spreadsheet preview
 
 The XLSX renderer now supports a structured workbook model via officePreview(buffer, 'xlsx', true). The original text API remains available. The viewer presents cached cell values in a read-only Tabler table, with column labels, row labels, worksheet selection and case-insensitive row filtering. It renders up to 200 matching rows and 100 populated columns, with explicit counts. Parsing is bounded to 100,000 cells and 2 MiB of accumulated cell/address text, in addition to the existing archive limits. Worksheet names are internal filenames, not workbook display names. Empty rows/columns, formulas, number/date formats, merged cells and charts are not reconstructed. All visible cell contents use textContent. Structured model regression assertions run in native WebKit; full table UI automation is still outstanding.
+
+## Presentation navigation
+
+PPTX uses the structured slide model and the separate presentation.mjs renderer. It provides previous/next buttons and direct slide selection. Slide order is numeric filename order; layouts, graphics, animations and relationship-defined order are not reproduced. The native regression suite exercises the model and next-slide interaction. This branch reconciles the spreadsheet changes from PR #43 with Word in main.
