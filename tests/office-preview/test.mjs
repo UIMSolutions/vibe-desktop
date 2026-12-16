@@ -34,6 +34,15 @@ try {
         try {await officePreview(data(key),'docx');} catch {rejected=true;}
         check(rejected,'Expected rejection: '+key);
     }
+    const odt=await officePreview(data('odt'),'odt',true);
+    check(odt[0].heading===2 && odt[1].runs[0].text==='Grüße','ODT');
+    const ods=await officePreview(data('ods'),'ods',true);
+    check(ods[0].name==='Inventory' && ods[0].rows[1][1].address==='B2' && ods[0].rows[1][1].value==='12','ODS repeats');
+    const odp=await officePreview(data('odp'),'odp',true);
+    check(odp.length===2 && odp[1].paragraphs[0]==='Second','ODP');
+    let rejectedExpansion=false;
+    try {await officePreview(data('ods_expansion'),'ods',true);} catch {rejectedExpansion=true;}
+    check(rejectedExpansion,'ODS expansion limit');
     await fetch('/api/pass',{method:'POST',headers});
 } catch(e) {
     console.error(String(e));
