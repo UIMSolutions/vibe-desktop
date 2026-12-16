@@ -11,6 +11,9 @@ try {
         check((await officePreview(data(key),'docx')).includes('Grüße & Neko'),key);
     const sheet = await officePreview(data('sheet'),'xlsx');
     check(sheet.includes('A1: Notebook') && sheet.includes('B1: 12'),'sheet');
+    const workbook = await officePreview(data('sheet'),'xlsx',true);
+    check(workbook.length===1 && workbook[0].rows[0][0].address==='A1' &&
+        workbook[0].rows[0][0].value==='Notebook' && workbook[0].rows[0][1].value==='12','structured sheet');
     const slides = await officePreview(data('slides'),'pptx');
     check(slides.includes('First') && slides.indexOf('First') < slides.indexOf('Second'),'slides');
     for (const key of ['malformed','entity','oversized','truncated','crc']) {
