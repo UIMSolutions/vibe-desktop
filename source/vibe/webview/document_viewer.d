@@ -3,7 +3,7 @@ module vibe.webview.document_viewer;
 import std.path : extension;
 import std.string : toLower;
 
-enum DocumentKind { unsupported, pdf, image, text, docx, xlsx, pptx }
+enum DocumentKind { unsupported, pdf, image, text, docx, xlsx, pptx, odt, ods, odp }
 
 /// Display formats supported by the local viewer; extension is only a hint.
 DocumentKind documentKind(string filename) {
@@ -12,6 +12,9 @@ DocumentKind documentKind(string filename) {
         case ".docx": return DocumentKind.docx;
         case ".xlsx": return DocumentKind.xlsx;
         case ".pptx": return DocumentKind.pptx;
+        case ".odt": return DocumentKind.odt;
+        case ".ods": return DocumentKind.ods;
+        case ".odp": return DocumentKind.odp;
         case ".png": case ".jpg": case ".jpeg": case ".webp":
         case ".gif": case ".bmp": return DocumentKind.image;
         case ".txt": case ".md": case ".csv": case ".json":
@@ -25,7 +28,7 @@ DocumentKind documentKind(string filename) {
 enum documentViewerMarkup = q"HTML
 <section class="card"><div class="card-body">
 <label for="document-file" class="form-label">Open local document</label>
-<input id="document-file" class="form-control" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.txt,.md,.csv,.json,.xml,.html,.htm,.log,.docx,.xlsx,.pptx">
+<input id="document-file" class="form-control" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.txt,.md,.csv,.json,.xml,.html,.htm,.log,.docx,.xlsx,.pptx,.odt,.ods,.odp">
 <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
 <button id="prev" class="btn" disabled>Previous</button><button id="next" class="btn" disabled>Next</button>
 <span id="page" aria-live="polite">0 / 0</span>
@@ -53,6 +56,9 @@ unittest {
     assert(documentKind("file.docx") == DocumentKind.docx);
     assert(documentKind("file.XLSX") == DocumentKind.xlsx);
     assert(documentKind("file.pptx") == DocumentKind.pptx);
+    assert(documentKind("file.ODT") == DocumentKind.odt);
+    assert(documentKind("file.ods") == DocumentKind.ods);
+    assert(documentKind("file.odp") == DocumentKind.odp);
     assert(documentKind("file.docm") == DocumentKind.unsupported);
     assert(documentViewerPage().canFind("document-file"));
 }
