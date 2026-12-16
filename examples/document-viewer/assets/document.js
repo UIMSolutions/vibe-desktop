@@ -1,3 +1,4 @@
+import { createPresentationViewer } from '/presentation.mjs';
 import { officePreview, wordPreview } from '/office.mjs';
 import { getDocument, GlobalWorkerOptions } from '/pdf.mjs';
 GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
@@ -107,6 +108,7 @@ async function reset() {
     image = undefined; textOpen = false;
     canvas.hidden = true;
     workbook=[]; $('sheet-panel').hidden=true; $('sheet-select').replaceChildren(); $('sheet-filter').value=''; $('sheet-table').replaceChildren(); $('sheet-count').textContent='';
+    $('presentation-panel').hidden=true; $('presentation-panel').replaceChildren();
     $('word-panel').hidden=true; $('word-panel').replaceChildren();
     $('document-text').hidden = true; $('document-text').textContent = ''; page = 1; scale = 1.2; rotation = 0;
     canvas.width = 0; canvas.height = 0; $('page').textContent = '0 / 0';
@@ -145,9 +147,9 @@ $('document-file').addEventListener('change', () => run(async () => {
         renderSheet(); return;
     }
     if (ext==='pptx') {
-        $('document-text').textContent = await officePreview(await file.arrayBuffer(), ext);
-        $('document-text').hidden = false; textOpen = true;
-        $('page').textContent = '1 / 1'; $('status').textContent = file.name + ' — content preview';
+        createPresentationViewer($('presentation-panel'),await officePreview(await file.arrayBuffer(),ext,true));
+        $('presentation-panel').hidden = false; textOpen = true;
+        $('page').textContent = 'Presentation'; $('status').textContent = file.name + ' — slide text preview';
         return;
     }
     if (['txt','md','csv','json','xml','html','htm','log'].includes(ext)) {
