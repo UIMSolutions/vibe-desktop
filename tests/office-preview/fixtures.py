@@ -16,6 +16,7 @@ def archive(parts, method=zipfile.ZIP_DEFLATED):
 word = {"word/document.xml": '<document xmlns="urn:test"><p><t>Grüße &amp; Neko</t></p></document>'}
 fixtures = {
     "word": archive(word),
+    "formatted": archive({"word/document.xml": '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Heading</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>'}),
     "stored": archive(word, zipfile.ZIP_STORED),
     "sheet": archive({"xl/sharedStrings.xml": '<sst><si><t>Notebook</t></si></sst>', "xl/worksheets/sheet1.xml": '<worksheet><row><c r="A1" t="s"><v>0</v></c><c r="B1"><v>12</v></c></row></worksheet>'}),
     "slides": archive({"ppt/slides/slide2.xml": '<slide><p><t>Second</t></p></slide>', "ppt/slides/slide1.xml": '<slide><p><t>First</t></p></slide>'}),
