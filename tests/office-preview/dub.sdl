@@ -1,0 +1,5 @@
+name "office-preview-tests"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "../../examples/document-viewer/assets" ".dub/fixtures" "."
+preGenerateCommands "python3 \"$PACKAGE_DIR/fixtures.py\"" platform="linux"
