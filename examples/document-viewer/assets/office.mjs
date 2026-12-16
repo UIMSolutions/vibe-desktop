@@ -13,7 +13,7 @@ function crc32(bytes) {
 export async function wordPreview(buffer) {
     return officePreview(buffer, 'word-structured');
 }
-export async function officePreview(buffer, kind) {
+export async function officePreview(buffer, kind, structured = false) {
     const bytes = new Uint8Array(buffer), v = new DataView(buffer);
     const u16 = i => v.getUint16(i, true), u32 = i => v.getUint32(i, true);
     const require = (ok) => { if (!ok) throw new Error('Unsupported or invalid Office archive'); };
@@ -126,21 +126,38 @@ export async function officePreview(buffer, kind) {
         const slides=[...entries.keys()].filter(n=>/^ppt\/slides\/slide[1-9]\d*\.xml$/.test(n))
             .sort((a,b)=>Number(a.match(/(\d+)\.xml$/)[1])-Number(b.match(/(\d+)\.xml$/)[1]));
         require(slides.length>0 && slides.length<=100);
-        for(const name of slides) output.push(name+'\n'+nodes(await xml(name),'p').map(texts).join('\n'));
+        const model=[];
+        let chars=0, paragraphs=0;
+        for(const name of slides) {
+            const content=nodes(await xml(name),'p').map(texts);
+            require((paragraphs+=content.length)<=20000);
+            for(const line of content) require((chars+=line.length)<=2*1024*1024);
+            model.push({name,paragraphs:content});
+            if(!structured) output.push(name+'\n'+content.join('\n'));
+        }
+        if(structured) return model;
     } else if(kind==='xlsx') {
         const sheets=[...entries.keys()].filter(n=>/^xl\/worksheets\/sheet[1-9]\d*\.xml$/.test(n))
             .sort((a,b)=>Number(a.match(/(\d+)\.xml$/)[1])-Number(b.match(/(\d+)\.xml$/)[1]));
         require(sheets.length>0 && sheets.length<=50);
         const shared=entries.has('xl/sharedStrings.xml')?nodes(await xml('xl/sharedStrings.xml'),'si').map(texts):[];
+        const workbook = [];
+        let cellCount=0, charCount=0;
         for(const name of sheets) {
             const rows=nodes(await xml(name),'row');
-            output.push(name+'\n'+rows.map(row=>nodes(row,'c').map(c=>{
+            const data = rows.map(row=>nodes(row,'c').map(c=>{
                 const raw=nodes(c,'v')[0]?.textContent??'';
                 const type=c.getAttribute('t');
                 const value=type==='s'?shared[Number(raw)]??'':type==='inlineStr'?texts(c):raw;
-                return (c.getAttribute('r')??'')+': '+value;
-            }).join('\t')).join('\n'));
+                const address = c.getAttribute('r')??'';
+                require(/^([A-Z]{1,3})([1-9][0-9]{0,6})$/.test(address));
+                require(++cellCount <= 100000 && (charCount += value.length + address.length + 3) <= 2*1024*1024);
+                return {address,value};
+            }));
+            workbook.push({name,rows:data});
+            if (!structured) output.push(name+'\n'+data.map(row=>row.map(c=>c.address+': '+c.value).join('\t')).join('\n'));
         }
+        if (structured) return workbook;
     } else throw new Error('Unsupported Office format');
     const result=output.join('\n\n');
     require(result.length<=2*1024*1024);

@@ -1,3 +1,4 @@
+import {createPresentationViewer} from '/presentation.mjs';
 import {officePreview, wordPreview} from '/office.mjs';
 const token = location.hash.slice(1);
 const headers = {'X-Desktop-Token':token};
@@ -14,8 +15,20 @@ try {
         blocks[0].runs[0].text==='Heading' && blocks[1].rows[0][0][0].runs[0].text==='Cell','Word structure');
     const sheet = await officePreview(data('sheet'),'xlsx');
     check(sheet.includes('A1: Notebook') && sheet.includes('B1: 12'),'sheet');
+    const workbook = await officePreview(data('sheet'),'xlsx',true);
+    check(workbook.length===1 && workbook[0].rows[0][0].address==='A1' &&
+        workbook[0].rows[0][0].value==='Notebook' && workbook[0].rows[0][1].value==='12','structured sheet');
     const slides = await officePreview(data('slides'),'pptx');
     check(slides.includes('First') && slides.indexOf('First') < slides.indexOf('Second'),'slides');
+    const model=await officePreview(data('slides'),'pptx',true);
+    check(model.length===2 && model[0].paragraphs[0]==='First','slide model');
+    const host=document.createElement('div');
+    document.body.append(host);
+    const viewer=createPresentationViewer(host,model);
+    check(viewer.page===1 && host.textContent.includes('First'),'initial slide');
+    host.querySelectorAll('button')[1].click();
+    check(viewer.page===2 && host.querySelector('article').textContent.includes('Second'),'next slide');
+    host.remove();
     for (const key of ['malformed','entity','oversized','truncated','crc']) {
         let rejected=false;
         try {await officePreview(data(key),'docx');} catch {rejected=true;}

@@ -1,3 +1,4 @@
+import { createPresentationViewer } from '/presentation.mjs';
 import { officePreview, wordPreview } from '/office.mjs';
 import { getDocument, GlobalWorkerOptions } from '/pdf.mjs';
 GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
@@ -34,6 +35,35 @@ function renderWord(blocks, host) {
         }
     }
 }
+let workbook = [];
+function renderSheet() {
+    const sheet = workbook[Number($('sheet-select').value)];
+    const query = $('sheet-filter').value.toLowerCase();
+    const host = $('sheet-table');
+    host.replaceChildren();
+    if (!sheet) return;
+    const columns = [...new Set(sheet.rows.flatMap(row=>row.map(c=>c.address.match(/^[A-Z]+/)[0])))];
+    const index = c => [...c].reduce((n,x)=>n*26+x.charCodeAt(0)-64,0);
+    columns.sort((a,b)=>index(a)-index(b));
+    const visible = columns.slice(0,100);
+    const matching = sheet.rows.filter(row=>!query || row.some(c=>c.value.toLowerCase().includes(query)));
+    const table = document.createElement('table');
+    table.className = 'table table-bordered table-striped table-sm';
+    const head = table.createTHead().insertRow();
+    for (const label of ['Row',...visible]) {
+        const th=document.createElement('th'); th.scope='col'; th.textContent=label; head.append(th);
+    }
+    const body=table.createTBody();
+    for (const row of matching.slice(0,200)) {
+        const tr=body.insertRow(), cells=new Map(row.map(c=>[c.address.match(/^[A-Z]+/)[0],c.value]));
+        tr.insertCell().textContent=row[0]?.address.match(/[0-9]+$/)[0]??'';
+        for(const column of visible) tr.insertCell().textContent=cells.get(column)??'';
+    }
+    host.append(table);
+    $('sheet-count').textContent='Showing '+Math.min(matching.length,200)+' of '+matching.length+' matching rows; '+visible.length+' of '+columns.length+' columns';
+}
+$('sheet-select').onchange=renderSheet;
+$('sheet-filter').oninput=renderSheet;
 function controls() {
     $('document-file').disabled = busy;
     for (const id of ['prev','next','minus','plus','rotate','close']) $(id).disabled = busy || !pdf;
@@ -77,6 +107,8 @@ async function reset() {
     if (image) image.close();
     image = undefined; textOpen = false;
     canvas.hidden = true;
+    workbook=[]; $('sheet-panel').hidden=true; $('sheet-select').replaceChildren(); $('sheet-filter').value=''; $('sheet-table').replaceChildren(); $('sheet-count').textContent='';
+    $('presentation-panel').hidden=true; $('presentation-panel').replaceChildren();
     $('word-panel').hidden=true; $('word-panel').replaceChildren();
     $('document-text').hidden = true; $('document-text').textContent = ''; page = 1; scale = 1.2; rotation = 0;
     canvas.width = 0; canvas.height = 0; $('page').textContent = '0 / 0';
@@ -104,10 +136,20 @@ $('document-file').addEventListener('change', () => run(async () => {
         $('page').textContent='1 / 1'; $('status').textContent=file.name+' — structured content preview';
         return;
     }
-    if (['xlsx','pptx'].includes(ext)) {
-        $('document-text').textContent = await officePreview(await file.arrayBuffer(), ext);
-        $('document-text').hidden = false; textOpen = true;
-        $('page').textContent = '1 / 1'; $('status').textContent = file.name + ' — content preview';
+    if (ext==='xlsx') {
+        workbook=await officePreview(await file.arrayBuffer(),ext,true);
+        workbook.forEach((sheet,i)=>{
+            const option=document.createElement('option'); option.value=String(i);
+            option.textContent=sheet.name.split('/').pop(); $('sheet-select').append(option);
+        });
+        $('sheet-panel').hidden=false; textOpen=true;
+        $('page').textContent='1 / 1'; $('status').textContent=file.name+' — cached cell values';
+        renderSheet(); return;
+    }
+    if (ext==='pptx') {
+        createPresentationViewer($('presentation-panel'),await officePreview(await file.arrayBuffer(),ext,true));
+        $('presentation-panel').hidden = false; textOpen = true;
+        $('page').textContent = 'Presentation'; $('status').textContent = file.name + ' — slide text preview';
         return;
     }
     if (['txt','md','csv','json','xml','html','htm','log'].includes(ext)) {

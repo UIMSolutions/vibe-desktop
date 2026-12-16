@@ -11,6 +11,7 @@ URLRouter createRouter() {
     resources.addText("/", "<!doctype html><meta charset=\"utf-8\"><script type=\"module\" src=\"/app.js\"></script>");
     resources.addText("/app.js", import("test.mjs"));
     resources.addText("/office.mjs", import("office.mjs"));
+    resources.addText("/presentation.mjs", import("presentation.mjs"));
     resources.addText("/api/fixtures", import("fixtures.json"), "application/json");
     mountResources(router, resources);
     router.post("/api/pass", (HTTPServerRequest req, HTTPServerResponse res) {
