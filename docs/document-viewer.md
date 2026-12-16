@@ -23,3 +23,7 @@ The XLSX renderer now supports a structured workbook model via officePreview(buf
 ## Presentation navigation
 
 PPTX uses the structured slide model and the separate presentation.mjs renderer. It provides previous/next buttons and direct slide selection. Slide order is numeric filename order; layouts, graphics, animations and relationship-defined order are not reproduced. The native regression suite exercises the model and next-slide interaction. This branch reconciles the spreadsheet changes from PR #43 with Word in main.
+
+## OpenDocument preview
+
+ODT, ODS and ODP reuse the Word, spreadsheet and presentation panels via namespace-aware content.xml parsing. ODT supports direct headings, paragraphs and basic tables; ODS supports direct rows, repeated nonempty cells and cached values, with empty repeated cells skipped; ODP supports page text in document order. Styles, images, list/group structures, merged cells, formulas, animations, encryption and complete document layout are not supported. Archive limits and CRC checks are reused; ODS expansion is separately bounded to 100,000 populated cells and spreadsheet coordinate limits. Synthetic native tests cover each model and rejection of excessive repeats. Full packages and file-picker/UI tests remain outstanding.
