@@ -1,0 +1,103 @@
+import { getDocument, GlobalWorkerOptions } from '/pdf.mjs';
+GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
+const $ = id => document.getElementById(id);
+const canvas = $('canvas');
+let pdf, task, image, textOpen = false, page = 1, scale = 1.2, rotation = 0, busy = false;
+function controls() {
+    $('document-file').disabled = busy;
+    for (const id of ['prev','next','minus','plus','rotate','close']) $(id).disabled = busy || !pdf;
+    $('close').disabled = busy || !(pdf || image || textOpen);
+    for (const id of ['minus','plus','rotate']) $(id).disabled = busy || !(pdf || image);
+    if (pdf) {
+        $('prev').disabled ||= page <= 1;
+        $('next').disabled ||= page >= pdf.numPages;
+        $('minus').disabled ||= scale <= 0.5;
+        $('plus').disabled ||= scale >= 3;
+    }
+}
+async function render() {
+    canvas.hidden = false;
+    if (image) {
+        const w = Math.ceil(image.width * scale), h = Math.ceil(image.height * scale);
+        if (w * h > 16000000 || w > 8192 || h > 8192) throw new Error('Image too large');
+        const swap = rotation % 180 !== 0;
+        canvas.width = swap ? h : w; canvas.height = swap ? w : h;
+        const ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(rotation * Math.PI / 180);
+        ctx.drawImage(image, -w / 2, -h / 2, w, h);
+        $('page').textContent = '1 / 1';
+        $('status').textContent = Math.round(scale * 100) + '%';
+        return;
+    }
+    const p = await pdf.getPage(page);
+    const viewport = p.getViewport({ scale, rotation: (p.rotate + rotation) % 360 });
+    if (viewport.width * viewport.height > 16000000 || viewport.width > 8192 || viewport.height > 8192)
+        throw new Error('Page too large');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await p.render({ canvasContext: canvas.getContext('2d'), canvas, viewport }).promise;
+    $('page').textContent = page + ' / ' + pdf.numPages;
+    $('status').textContent = Math.round(scale * 100) + '%';
+}
+async function reset() {
+    if (task) await task.destroy();
+    task = undefined; pdf = undefined;
+    if (image) image.close();
+    image = undefined; textOpen = false;
+    canvas.hidden = true;
+    $('document-text').hidden = true; $('document-text').textContent = ''; page = 1; scale = 1.2; rotation = 0;
+    canvas.width = 0; canvas.height = 0; $('page').textContent = '0 / 0';
+}
+async function run(action) {
+    if (busy) return;
+    busy = true; controls();
+    try { await action(); }
+    catch {
+        try { await reset(); } catch { /* release best effort */ }
+        $('status').textContent = 'Unable to display this document.';
+    } finally { busy = false; controls(); }
+}
+$('document-file').addEventListener('change', () => run(async () => {
+    const file = $('document-file').files[0];
+    $('document-file').value = '';
+    if (!file) return;
+    await reset();
+    if (file.size > 50 * 1024 * 1024) throw new Error('File too large');
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (['txt','md','csv','json','xml','html','htm','log'].includes(ext)) {
+        if (file.size > 2 * 1024 * 1024) throw new Error('Text too large');
+        const value = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+        $('document-text').textContent = value;
+        $('document-text').hidden = false; textOpen = true;
+        $('page').textContent = '1 / 1'; $('status').textContent = file.name;
+        return;
+    }
+    if (['png','jpg','jpeg','webp','gif','bmp'].includes(ext)) {
+        const types = {png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',bmp:'image/bmp'};
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const ascii = (at, str) => [...str].every((c,i) => bytes[at+i] === c.charCodeAt(0));
+        const signatures = {png: bytes[0]===137 && ascii(1,'PNG') && bytes[4]===13 && bytes[5]===10 && bytes[6]===26 && bytes[7]===10,
+            jpg: bytes[0]===255 && bytes[1]===216 && bytes[2]===255,
+            jpeg: bytes[0]===255 && bytes[1]===216 && bytes[2]===255,
+            webp: ascii(0,'RIFF') && ascii(8,'WEBP'), gif: ascii(0,'GIF87a') || ascii(0,'GIF89a'), bmp: ascii(0,'BM')};
+        if (!signatures[ext]) throw new Error('Invalid image');
+        image = await createImageBitmap(new Blob([bytes], {type: types[ext]}));
+        if (image.width * image.height > 16000000) throw new Error('Image too large');
+        scale = Math.min(1, 8192/image.width, 8192/image.height);
+        await render(); return;
+    }
+    if (ext !== 'pdf') throw new Error('Unsupported document');
+    const data = new Uint8Array(await file.arrayBuffer());
+    task = getDocument({ data, isEvalSupported: false, useWasm: false, disableFontFace: true,
+        useSystemFonts: false, isOffscreenCanvasSupported: false, isImageDecoderSupported: false });
+    pdf = await task.promise;
+    await render();
+}));
+$('prev').onclick = () => run(async () => { if (page > 1) { --page; await render(); } });
+$('next').onclick = () => run(async () => { if (page < pdf.numPages) { ++page; await render(); } });
+$('minus').onclick = () => run(async () => { scale = Math.max(0.5, scale - 0.25); await render(); });
+$('plus').onclick = () => run(async () => { scale = Math.min(3, scale + 0.25); await render(); });
+$('rotate').onclick = () => run(async () => { rotation = (rotation + 90) % 360; await render(); });
+$('close').onclick = () => run(async () => { await reset(); $('status').textContent = 'Select a document.'; });
+controls();
