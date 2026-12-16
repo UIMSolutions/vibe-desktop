@@ -9,6 +9,10 @@ function crc32(bytes) {
     for(const byte of bytes) c=(c>>>8)^crcTable[(c^byte)&255];
     return (c^0xffffffff)>>>0;
 }
+// Separate Word model API avoids changing the spreadsheet preview contract.
+export async function wordPreview(buffer) {
+    return officePreview(buffer, 'word-structured');
+}
 export async function officePreview(buffer, kind) {
     const bytes = new Uint8Array(buffer), v = new DataView(buffer);
     const u16 = i => v.getUint16(i, true), u32 = i => v.getUint32(i, true);
@@ -70,7 +74,52 @@ export async function officePreview(buffer, kind) {
     const nodes=(root,tag)=>Array.from(root.getElementsByTagNameNS('*',tag));
     const texts=(root)=>nodes(root,'t').map(n=>n.textContent).join('');
     let output=[];
-    if(kind==='docx') {
+    if(kind==='word-structured') {
+        const doc=await xml('word/document.xml');
+        const ns=doc.documentElement.namespaceURI;
+        require(ns==='http://schemas.openxmlformats.org/wordprocessingml/2006/main' ||
+            ns==='http://purl.oclc.org/ooxml/wordprocessingml/main');
+        const children=(el,tag)=>Array.from(el?.children??[]).filter(n=>n.namespaceURI===ns && (!tag||n.localName===tag));
+        const first=(el,tag)=>children(el,tag)[0];
+        const attr=(el,name)=>el?.getAttributeNS(ns,name);
+        const enabled=(el)=>!!el && !['0','false','off'].includes(attr(el,'val'));
+        let units=0, chars=0;
+        function paragraph(p) {
+            require(++units<=20000);
+            const props=first(p,'pPr');
+            const style=attr(first(props,'pStyle'),'val')??'';
+            const heading=/^Heading([1-6])$/i.exec(style);
+            const runs=[];
+            for(const r of children(p,'r')) {
+                require(++units<=20000);
+                const rp=first(r,'rPr');
+                const text=children(r).map(n=>n.localName==='t'?n.textContent:
+                    n.localName==='tab'?'\t':n.localName==='br'?'\n':'').join('');
+                require((chars+=text.length)<=2*1024*1024);
+                runs.push({text,bold:enabled(first(rp,'b')),italic:enabled(first(rp,'i')),
+                    underline:!!first(rp,'u') && attr(first(rp,'u'),'val')!=='none'});
+            }
+            return {kind:'paragraph',heading:heading?Number(heading[1]):0,runs};
+        }
+        const body=first(doc.documentElement,'body');
+        require(body);
+        const blocks=[];
+        for(const el of children(body)) {
+            if(el.localName==='p') blocks.push(paragraph(el));
+            if(el.localName==='tbl') {
+                require(++units<=20000);
+                const rows=children(el,'tr').map(row=>{
+                    require(++units<=20000);
+                    return children(row,'tc').map(cell=>{
+                        require(++units<=20000);
+                        return children(cell,'p').map(paragraph);
+                    });
+                });
+                blocks.push({kind:'table',rows});
+            }
+        }
+        return blocks;
+    } else if(kind==='docx') {
         const doc=await xml('word/document.xml');
         output=nodes(doc,'p').map(texts);
     } else if(kind==='pptx') {
