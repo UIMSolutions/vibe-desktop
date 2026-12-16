@@ -1,9 +1,39 @@
-import { officePreview } from '/office.mjs';
+import { officePreview, wordPreview } from '/office.mjs';
 import { getDocument, GlobalWorkerOptions } from '/pdf.mjs';
 GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
 let pdf, task, image, textOpen = false, page = 1, scale = 1.2, rotation = 0, busy = false;
+function renderWord(blocks, host) {
+    const paragraph = block => {
+        const p = document.createElement(block.heading ? 'h'+block.heading : 'p');
+        p.className='text-break';
+        for(const run of block.runs) {
+            let node=document.createTextNode(run.text);
+            for(const tag of [run.bold?'strong':'',run.italic?'em':'',run.underline?'u':''].filter(Boolean)) {
+                const wrapper=document.createElement(tag); wrapper.append(node); node=wrapper;
+            }
+            p.append(node);
+        }
+        return p;
+    };
+    for(const block of blocks) {
+        if(block.kind==='paragraph') host.append(paragraph(block));
+        else {
+            const wrap=document.createElement('div'); wrap.className='table-responsive';
+            const table=document.createElement('table'); table.className='table table-bordered';
+            const body=table.createTBody();
+            for(const row of block.rows) {
+                const tr=body.insertRow();
+                for(const cell of row) {
+                    const td=tr.insertCell();
+                    for(const p of cell) td.append(paragraph(p));
+                }
+            }
+            wrap.append(table); host.append(wrap);
+        }
+    }
+}
 function controls() {
     $('document-file').disabled = busy;
     for (const id of ['prev','next','minus','plus','rotate','close']) $(id).disabled = busy || !pdf;
@@ -47,6 +77,7 @@ async function reset() {
     if (image) image.close();
     image = undefined; textOpen = false;
     canvas.hidden = true;
+    $('word-panel').hidden=true; $('word-panel').replaceChildren();
     $('document-text').hidden = true; $('document-text').textContent = ''; page = 1; scale = 1.2; rotation = 0;
     canvas.width = 0; canvas.height = 0; $('page').textContent = '0 / 0';
 }
@@ -66,7 +97,14 @@ $('document-file').addEventListener('change', () => run(async () => {
     await reset();
     if (file.size > 50 * 1024 * 1024) throw new Error('File too large');
     const ext = file.name.split('.').pop().toLowerCase();
-    if (['docx','xlsx','pptx'].includes(ext)) {
+    if (ext==='docx') {
+        const blocks=await wordPreview(await file.arrayBuffer());
+        renderWord(blocks,$('word-panel'));
+        $('word-panel').hidden=false; textOpen=true;
+        $('page').textContent='1 / 1'; $('status').textContent=file.name+' — structured content preview';
+        return;
+    }
+    if (['xlsx','pptx'].includes(ext)) {
         $('document-text').textContent = await officePreview(await file.arrayBuffer(), ext);
         $('document-text').hidden = false; textOpen = true;
         $('page').textContent = '1 / 1'; $('status').textContent = file.name + ' — content preview';
