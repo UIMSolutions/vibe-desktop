@@ -72,6 +72,7 @@ jobs:
         run: |
           node --input-type=module --check < examples/pdf-viewer/assets/app.js
           node --input-type=module --check < examples/document-viewer/assets/document.js
+          node --check examples/document-viewer/assets/office.mjs
       - name: Check graphics JavaScript syntax
         run: |
           node --check examples/graphics-2d/assets/app.js
