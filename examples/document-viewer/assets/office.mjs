@@ -126,7 +126,16 @@ export async function officePreview(buffer, kind, structured = false) {
         const slides=[...entries.keys()].filter(n=>/^ppt\/slides\/slide[1-9]\d*\.xml$/.test(n))
             .sort((a,b)=>Number(a.match(/(\d+)\.xml$/)[1])-Number(b.match(/(\d+)\.xml$/)[1]));
         require(slides.length>0 && slides.length<=100);
-        for(const name of slides) output.push(name+'\n'+nodes(await xml(name),'p').map(texts).join('\n'));
+        const model=[];
+        let chars=0, paragraphs=0;
+        for(const name of slides) {
+            const content=nodes(await xml(name),'p').map(texts);
+            require((paragraphs+=content.length)<=20000);
+            for(const line of content) require((chars+=line.length)<=2*1024*1024);
+            model.push({name,paragraphs:content});
+            if(!structured) output.push(name+'\n'+content.join('\n'));
+        }
+        if(structured) return model;
     } else if(kind==='xlsx') {
         const sheets=[...entries.keys()].filter(n=>/^xl\/worksheets\/sheet[1-9]\d*\.xml$/.test(n))
             .sort((a,b)=>Number(a.match(/(\d+)\.xml$/)[1])-Number(b.match(/(\d+)\.xml$/)[1]));
