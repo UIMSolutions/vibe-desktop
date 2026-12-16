@@ -74,7 +74,90 @@ export async function officePreview(buffer, kind, structured = false) {
     const nodes=(root,tag)=>Array.from(root.getElementsByTagNameNS('*',tag));
     const texts=(root)=>nodes(root,'t').map(n=>n.textContent).join('');
     let output=[];
-    if(kind==='word-structured') {
+    if(['odt','ods','odp'].includes(kind)) {
+        const doc=await xml('content.xml');
+        const O='urn:oasis:names:tc:opendocument:xmlns:office:1.0';
+        const T='urn:oasis:names:tc:opendocument:xmlns:text:1.0';
+        const S='urn:oasis:names:tc:opendocument:xmlns:table:1.0';
+        const D='urn:oasis:names:tc:opendocument:xmlns:drawing:1.0';
+        const children=(el,ns,name)=>Array.from(el?.children??[]).filter(n=>n.namespaceURI===ns && (!name||n.localName===name));
+        const first=(el,ns,name)=>children(el,ns,name)[0];
+        const body=first(doc.documentElement,O,'body');
+        require(doc.documentElement.namespaceURI===O && doc.documentElement.localName==='document-content' && body);
+        let chars=0, units=0;
+        const bounded=text=>{require((chars+=text.length)<=2*1024*1024);return text;};
+        const paragraph=p=>{
+            require(++units<=20000);
+            const level=Number(p.getAttributeNS(T,'outline-level'));
+            return {kind:'paragraph',heading:p.localName==='h'?Math.max(1,Math.min(6,Number.isInteger(level)?level:1)):0,
+                runs:[{text:bounded(p.textContent),bold:false,italic:false,underline:false}]};
+        };
+        if(kind==='odt') {
+            const root=first(body,O,'text'); require(root);
+            const blocks=[];
+            for(const el of Array.from(root.children)) {
+                if(el.namespaceURI===T && ['p','h'].includes(el.localName)) blocks.push(paragraph(el));
+                else if(el.namespaceURI===S && el.localName==='table') {
+                    require(++units<=20000);
+                    blocks.push({kind:'table',rows:children(el,S,'table-row').map(row=>{
+                        require(++units<=20000);
+                        return children(row,S,'table-cell').map(cell=>{
+                            require(++units<=20000);
+                            return children(cell,T).filter(p=>['p','h'].includes(p.localName)).map(paragraph);
+                        });
+                    })});
+                }
+            }
+            return blocks;
+        }
+        if(kind==='odp') {
+            const root=first(body,O,'presentation'); require(root);
+            const pages=children(root,D,'page'); require(pages.length>0 && pages.length<=100);
+            return pages.map((page,i)=>({name:bounded(page.getAttributeNS(D,'name')||'Slide '+(i+1)),
+                paragraphs:Array.from(page.getElementsByTagNameNS(T,'p')).map(p=>{
+                    require(++units<=20000);return bounded(p.textContent);
+                })}));
+        }
+        const root=first(body,O,'spreadsheet'); require(root);
+        const sheets=children(root,S,'table'); require(sheets.length>0 && sheets.length<=50);
+        const repeat=(el,name)=>{
+            const raw=el.getAttributeNS(S,name)||'1';
+            require(/^[1-9][0-9]{0,8}$/.test(raw)); return Number(raw);
+        };
+        const column=n=>{let label='';for(;n>0;n=Math.floor((n-1)/26)) label=String.fromCharCode(65+(n-1)%26)+label;return label;};
+        let cells=0;
+        return sheets.map((sheet,i)=>{
+            const rows=[];let rowNumber=1;
+            for(const row of children(sheet,S,'table-row')) {
+                const copies=repeat(row,'number-rows-repeated');
+                const values=[];let col=1;
+                for(const cell of children(row,S).filter(c=>['table-cell','covered-table-cell'].includes(c.localName))) {
+                    const count=repeat(cell,'number-columns-repeated');
+                    const value=children(cell,T,'p').map(p=>p.textContent).join('\n') ||
+                        cell.getAttributeNS(O,'string-value') || cell.getAttributeNS(O,'value') ||
+                        cell.getAttributeNS(O,'date-value') || cell.getAttributeNS(O,'boolean-value') || '';
+                    require(col+count-1<=16384);
+                    if(value) {
+                        require(count<=100000-cells && count*copies<=100000-cells);
+                        for(let j=0;j<count;j++) values.push({col:col+j,value});
+                    }
+                    col+=count;
+                }
+                require(rowNumber+copies-1<=1048576);
+                if(values.length) {
+                    require(values.length*copies<=100000-cells);
+                    for(let j=0;j<copies;j++) rows.push(values.map(c=>{
+                        const address=column(c.col)+(rowNumber+j);
+                        require(++cells<=100000);
+                        bounded(address+': '+c.value);
+                        return {address,value:c.value};
+                    }));
+                }
+                rowNumber+=copies;
+            }
+            return {name:bounded(sheet.getAttributeNS(S,'name')||'Sheet '+(i+1)),rows};
+        });
+    } else if(kind==='word-structured') {
         const doc=await xml('word/document.xml');
         const ns=doc.documentElement.namespaceURI;
         require(ns==='http://schemas.openxmlformats.org/wordprocessingml/2006/main' ||
