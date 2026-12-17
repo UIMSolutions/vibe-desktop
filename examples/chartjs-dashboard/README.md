@@ -16,3 +16,8 @@ The protected-mode CSP and session token policy are unchanged. The bundle
 uses /app.js and the data API requires the session token. Third-party licenses
 are served through authenticated /api/licenses. ECharts remains independent.
 The initial npm resolution is version-pinned but not lockfile-based.
+
+The delivery card uses the fluent barChart builder with horizontal, stacked
+bars and axis titles. Preview CSV calls the authenticated /api/chart.csv route
+and displays the returned data in a read-only text area for manual copying.
+No native filesystem access or download permission is needed.
