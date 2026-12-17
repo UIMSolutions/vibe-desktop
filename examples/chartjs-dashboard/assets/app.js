@@ -34,6 +34,18 @@
     finally { busy = false; button.disabled = false; }
   }
   button.addEventListener("click", refresh);
+  document.getElementById("csv").addEventListener("click", async event => {
+    const control = event.currentTarget;
+    control.disabled = true;
+    try {
+      const response = await fetch("/api/chart.csv", {headers: {"X-Desktop-Token": token}});
+      if (!response.ok) throw new Error("CSV request rejected");
+      document.getElementById("csv-data").value = await response.text();
+      document.getElementById("csv-panel").hidden = false;
+      status.textContent = "CSV ready to copy";
+    } catch (error) { status.textContent = String(error); }
+    finally { control.disabled = false; }
+  });
   document.getElementById("theme").addEventListener("click", () => {
     dark = !dark;
     document.documentElement.setAttribute("data-bs-theme", dark ? "dark" : "light");
