@@ -1,6 +1,6 @@
 module app;
-import vibe.webview;
-import vibe.webview.resources;
+import vibe.desktop;
+import vibe.desktop.resources;
 mixin(import("embedded_assets.inc"));
 import vibe.vibe;
 import vibe.http.router : URLRouter;
