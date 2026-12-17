@@ -106,6 +106,7 @@ private void runDesktopImpl(DesktopSettings options,
     if (options.protectedMode) {
         version (linux) {
             check(vibe_webview_restrict_navigation(view.handle, options.port));
+            if (options.allowCamera) check(vibe_webview_enable_camera(view.handle, options.port));
         } else {
             throw new Exception("Native navigation policy unavailable");
         }
@@ -182,10 +183,12 @@ struct DesktopSettings {
     ushort port = 18765;
     bool debugMode = false;
     bool protectedMode = true;
+    bool allowCamera = false;
 
     void validate() const {
         if (!title.length || width <= 0 || height <= 0 || port == 0)
             throw new Exception("Invalid desktop settings");
+        if (allowCamera && !protectedMode) throw new Exception("Camera requires protected mode");
         if (protectedMode && debugMode) throw new Exception("Debugging forbidden in protected mode");
     }
 
@@ -207,6 +210,12 @@ struct DesktopSettings {
             if (kind != JSONType.true_ && kind != JSONType.false_)
                 throw new Exception("protectedMode must be boolean");
             result.protectedMode = kind == JSONType.true_;
+        }
+        if ("allowCamera" in data.object) {
+            auto kind = data["allowCamera"].type;
+            if (kind != JSONType.true_ && kind != JSONType.false_)
+                throw new Exception("allowCamera must be boolean");
+            result.allowCamera = kind == JSONType.true_;
         }
         result.validate();
         return result;
@@ -256,4 +265,14 @@ unittest {
     bool rejected;
     try { settings.validate(); } catch (Exception) { rejected = true; }
     assert(rejected);
+}
+
+version (linux) unittest {
+    import std.exception : assertThrown;
+    DesktopSettings settings;
+    assert(!settings.allowCamera);
+    settings.allowCamera = true;
+    settings.validate();
+    settings.protectedMode = false;
+    assertThrown(settings.validate());
 }
