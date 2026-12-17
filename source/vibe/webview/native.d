@@ -7,6 +7,7 @@ extern(C) nothrow @nogc {
         int vibe_webview_clipboard_write(const(char)* text, size_t length);
         void vibe_webview_clipboard_free(char* text);
     }
+    version (linux) int vibe_webview_enable_camera(Handle w, ushort port);
     version (linux) int vibe_webview_restrict_navigation(Handle w, ushort port);
     Handle webview_create(int debugMode, void* window);
     int webview_destroy(Handle w);
