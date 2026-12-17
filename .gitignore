@@ -994,8 +994,8 @@ examples/model-viewer/node_modules/three/src/renderers/common/Constants.js
 examples/model-viewer/node_modules/three/src/renderers/common/CubeRenderTarget.js
 examples/model-viewer/node_modules/three/src/renderers/common/DataMap.js
 examples/model-viewer/node_modules/three/src/renderers/common/Geometries.js
-examples/model-viewer/node_modules/three/src/renderers/common/IndirectStorageBufferAttribute.js
-examples/model-viewer/node_modules/three/src/renderers/common/Info.js
+examples/model-viewer/node_modules/three/src/renderers/common/
+**/node_modules/*
 examples/model-viewer/node_modules/three/src/renderers/common/Lighting.js
 examples/model-viewer/node_modules/three/src/renderers/common/Pipeline.js
 examples/model-viewer/node_modules/three/src/renderers/common/Pipelines.js
@@ -40839,3 +40839,10 @@ examples/pdf-viewer/node_modules/typed.js/dist/typed.module.js
 examples/pdf-viewer/node_modules/typed.js/dist/typed.module.js.map
 examples/pdf-viewer/node_modules/typed.js/dist/typed.umd.js
 examples/pdf-viewer/node_modules/typed.js/dist/typed.umd.js.map
+examples/assembly-viewer/node_modules/three/build/three.cjs
+examples/assembly-viewer/node_modules/three/build/three.module.js
+examples/assembly-viewer/node_modules/three/build/three.module.min.js
+examples/assembly-viewer/node_modules/three/build/three.webgpu.js
+examples/assembly-viewer/node_modules/three/build/three.webgpu.min.js
+examples/assembly-viewer/node_modules/three/build/three.webgpu.nodes.js
+examples/assembly-viewer/node_modules/three/build/three.webgpu.nodes.min.js
