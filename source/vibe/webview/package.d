@@ -266,3 +266,13 @@ unittest {
     try { settings.validate(); } catch (Exception) { rejected = true; }
     assert(rejected);
 }
+
+version (linux) unittest {
+    import std.exception : assertThrown;
+    DesktopSettings settings;
+    assert(!settings.allowCamera);
+    settings.allowCamera = true;
+    settings.validate();
+    settings.protectedMode = false;
+    assertThrown(settings.validate());
+}
