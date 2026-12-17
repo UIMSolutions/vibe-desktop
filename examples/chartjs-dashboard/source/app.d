@@ -1,10 +1,10 @@
 module app;
-import vibe.webview;
-import vibe.webview.chartjs;
-import vibe.webview.chartwidgets;
-import vibe.webview.chartbuilder;
-import vibe.webview.chartexport;
-import vibe.webview.resources;
+import vibe.desktop;
+import vibe.desktop.chartjs;
+import vibe.desktop.chartwidgets;
+import vibe.desktop.chartbuilder;
+import vibe.desktop.chartexport;
+import vibe.desktop.resources;
 import vibe.http.router : URLRouter;
 import vibe.http.server : HTTPServerRequest, HTTPServerResponse;
 import std.string : replace;

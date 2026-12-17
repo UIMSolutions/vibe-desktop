@@ -1,6 +1,10 @@
 # vibe-webview 0.5.0 (Linux release candidate)
 DUB library targeting vibe.d >= 0.10.7 and the webview C ABI 0.12.0.
 
+## Vibe Desktop namespace migration
+
+New applications can use `import vibe.desktop;` and the corresponding public submodules. The DUB package remains `vibe-webview` during this compatibility stage. See [migration guide](docs/desktop-migration.md).
+
 ## Build (Linux first)
 
 Install DUB, DMD or LDC, and the native development tools. On Debian/Ubuntu:
