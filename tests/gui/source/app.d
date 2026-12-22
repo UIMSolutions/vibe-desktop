@@ -6,9 +6,27 @@ import std.json : JSONValue, JSONType;
 import std.stdio : writeln;
 import std.conv : to;
 import std.exception : assertThrown;
+import core.atomic : atomicLoad, atomicStore;
+import core.thread : Thread;
+import core.time : msecs;
 
 JSONValue echo(JSONValue args) { return args; }
 JSONValue fail(JSONValue args) { throw new Exception("expected failure"); }
+
+shared bool cancellableStarted;
+shared bool cancellationObserved;
+
+JSONValue cancellableWait(JSONValue args, BackendCancellationToken token) {
+    atomicStore(cancellableStarted, true);
+    foreach (i; 0 .. 2000) {
+        if (token.isCancellationRequested) {
+            atomicStore(cancellationObserved, true);
+            return JSONValue(null);
+        }
+        Thread.sleep(5.msecs); // Deliberately keep this test job active until GUI shutdown.
+    }
+    throw new Exception("Test did not receive shutdown signal");
+}
 
 void serve(HTTPServerRequest req, HTTPServerResponse res) {
         if (req.path == "/api/health") {
@@ -30,6 +48,13 @@ window.addEventListener("load", async () => {
     check(rejected, "async rejection");
     const response = await fetch("/api/health");
     check(response.ok && await response.text() === "ok", "REST");
+    cancellableWait().catch(() => {});
+    let started = false;
+    for (let i = 0; i < 500; ++i) {
+      if (await hasCancellableStarted()) { started = true; break; }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    check(started, "cancellable backend handler entered");
     ok = true;
   } catch(e) { console.error(e); }
   await finish(ok);
@@ -84,6 +109,8 @@ void main() {
     app.bind("syncHello", (args) => JSONValue("hello"));
     app.bindAsync("asyncEcho", &echo);
     app.bindAsync("asyncFail", &fail);
+    app.bindCancellableAsync("cancellableWait", &cancellableWait);
+    app.bind("hasCancellableStarted", (args) => JSONValue(atomicLoad(cancellableStarted)));
     app.run((view) {
         savedView = view;
         assertThrown(view.close());
@@ -92,6 +119,7 @@ void main() {
         assertThrown(view.bind("invalid\0name", (args) => JSONValue(null)));
         assertThrown(view.bind("nullHandler", null));
         assertThrown(view.bindAsync("nullAsync", null));
+        assertThrown(view.bindCancellableAsync("nullCancellable", null));
         view.bind("finish", (args) {
             assertThrown(view.close());
             assertThrown(view.run());
@@ -101,6 +129,7 @@ void main() {
         });
     });
     if (!passed) throw new Exception("GUI integration test failed");
+    assert(atomicLoad(cancellationObserved), "Active backend handler did not observe shutdown");
     assert(savedView !is null);
     savedView.close(); // idempotent after DesktopApplication cleanup
     assertThrown(savedView.title("closed"));
