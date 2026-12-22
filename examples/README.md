@@ -20,6 +20,7 @@ variables are needed.
 | master-detail | Product list and details | Trusted local HTML |
 | transport-management | Simulated workflow | Protected |
 | hexagonal-application | Domain and repository ports | Protected |
+| signature-pad | Local coordinate-only handwritten signature capture | Protected |
 | neko-desktop | Tabler, SQLite and hexagonal product CRUD | Protected |
 
 Run from the repository root, for example:
