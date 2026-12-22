@@ -120,6 +120,12 @@ final class WebView {
     }
 }
 
+// Dispatch this callback to the GUI thread; some native implementations
+// require terminate to execute on the thread that owns the event loop.
+private extern(C) void terminateOnGui(Handle handle, void* context) nothrow {
+    webview_terminate(handle);
+}
+
 // Invoke on the process main thread. Backend setup and handlers belong to worker.
 void runDesktop(string title, ushort port,
     void function(HTTPServerRequest, HTTPServerResponse) handler,
@@ -158,6 +164,8 @@ private void runDesktopImpl(DesktopSettings options,
     shared bool stop = false;
     auto ready = new Semaphore;
     string startupError;
+    string runtimeError; // Written by the worker, read only after join.
+    shared bool backendFailed = false;
     auto worker = new Thread({
         bool signaled = false;
         try {
@@ -201,22 +209,48 @@ private void runDesktopImpl(DesktopSettings options,
             ready.notify();
             signaled = true;
             runEventLoop();
+            if (!atomicLoad(stop)) runtimeError = "Backend event loop exited unexpectedly";
         } catch (Exception e) {
             if (!signaled) {
                 startupError = e.msg.length ? e.msg.idup : "Backend startup failed";
                 ready.notify();
+            } else {
+                runtimeError = e.msg.length ? e.msg.idup : "Backend event loop failed";
+            }
+        }
+        if (runtimeError.length) {
+            requests.close();
+            atomicStore(backendFailed, true);
+            // The GUI is still alive until worker.join() returns.
+            // If shutdown is already requested, no GUI dispatch is needed.
+            if (!atomicLoad(stop)) {
+                auto status = webview_dispatch(nativeHandle, &terminateOnGui, null);
+                if (status != 0)
+                    runtimeError ~= " (GUI termination dispatch failed: " ~ status.to!string ~ ")";
             }
         }
     });
     worker.start();
-    scope(exit) { requests.close(); atomicStore(stop, true); worker.join(); }
+    bool joined;
+    void stopAndJoin() {
+        requests.close();
+        atomicStore(stop, true);
+        worker.join();
+        joined = true;
+    }
+    scope(exit) if (!joined) stopAndJoin();
     ready.wait();
     if (startupError.length) throw new Exception(startupError);
     view.title(options.title);
     view.size(options.width, options.height);
     if (configure) configure(view);
-    view.navigate(policy.origin() ~ "/" ~ (options.protectedMode ? "#" ~ token : ""));
-    view.runLoop();
+    // A worker can fail after notifying readiness but before navigation.
+    if (!atomicLoad(backendFailed)) {
+        view.navigate(policy.origin() ~ "/" ~ (options.protectedMode ? "#" ~ token : ""));
+        if (!atomicLoad(backendFailed)) view.runLoop();
+    }
+    stopAndJoin();
+    if (runtimeError.length) throw new Exception("Backend runtime failure: " ~ runtimeError);
 }
 
 /// Configuration for a local desktop application.

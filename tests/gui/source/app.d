@@ -46,6 +46,29 @@ URLRouter createRouter() {
     return router;
 }
 
+JSONValue stopBackendUnexpectedly(JSONValue args) {
+    exitEventLoop(false);
+    return JSONValue(null);
+}
+
+void serveBackendFailure(HTTPServerRequest req, HTTPServerResponse res) {
+    res.writeBody(`<!doctype html><meta charset="utf-8">
+<script>window.addEventListener("load", () => { stopBackend(); });</script>`,
+        "text/html; charset=utf-8");
+}
+
+void testBackendFailure() {
+    import std.algorithm.searching : canFind;
+    bool reported;
+    try {
+        runDesktop("Unexpected backend exit", 18766, &serveBackendFailure,
+            (view) { view.bindAsync("stopBackend", &stopBackendUnexpectedly); });
+    } catch (Exception e) {
+        reported = e.msg.canFind("Backend runtime failure: Backend event loop exited unexpectedly");
+    }
+    assert(reported, "Unexpected backend exit was not propagated");
+}
+
 void main() {
     bool passed = false;
     WebView savedView;
@@ -80,5 +103,6 @@ void main() {
     assertThrown(savedView.terminate());
     assertThrown(savedView.bind("closed", (args) => JSONValue(null)));
     assertThrown(savedView.bindAsync("closedAsync", &echo));
+    testBackendFailure();
     writeln("GUI integration test passed");
 }
