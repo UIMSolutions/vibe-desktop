@@ -23,6 +23,8 @@ window.addEventListener("load", async () => {
     check(await syncHello() === "hello", "sync");
     const values = await Promise.all([asyncEcho(1), asyncEcho("two"), asyncEcho({a:3})]);
     check(JSON.stringify(values) === '[ [1], ["two"], [{"a":3}] ]'.replace(/ /g,""), "async echo");
+    const burst = await Promise.all(Array.from({length: 40}, (_, i) => asyncEcho(i)));
+    check(burst.length === 40 && burst.every((v, i) => v.length === 1 && v[0] === i), "multi-batch echo");
     let rejected = false;
     try { await asyncFail(); } catch(e) { rejected = String(e) === "Native operation failed"; }
     check(rejected, "async rejection");
