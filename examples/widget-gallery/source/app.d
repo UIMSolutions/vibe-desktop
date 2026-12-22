@@ -1,7 +1,7 @@
 module app;
-import vibe.webview;
-import vibe.webview.widgets;
-import vibe.webview.resources;
+import vibe.desktop;
+import vibe.desktop.widgets;
+import vibe.desktop.resources;
 import vibe.http.router : URLRouter;
 import vibe.vibe;
 
