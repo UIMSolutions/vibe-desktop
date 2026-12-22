@@ -1,6 +1,7 @@
 module app;
 import vibe.webview;
 import vibe.webview.resources;
+import vibe.webview.capabilities;
 import vibe.webview.document_viewer;
 import vibe.http.router : URLRouter;
 
@@ -23,5 +24,7 @@ void main() {
     DesktopSettings settings;
     settings.title = "Offline Document Viewer";
     settings.port = 18793;
-    (new DesktopApplication(settings, &createRouter)).run();
+    auto app = new DesktopApplication(settings, &createRouter);
+    app.enableLocalPdfDownloads(DesktopCapabilities.grant(DesktopCapability.saveFileDialog));
+    app.run();
 }

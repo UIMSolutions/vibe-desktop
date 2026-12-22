@@ -1,5 +1,6 @@
 module vibe.webview;
 import vibe.webview.native;
+import vibe.webview.capabilities : DesktopCapabilities, DesktopCapability;
 import vibe.webview.queue;
 import vibe.webview.security;
 import vibe.http.router : URLRouter;
@@ -178,7 +179,7 @@ void runDesktop(string title, ushort port,
 
 private void runDesktopImpl(DesktopSettings options,
     void function(HTTPServerRequest, HTTPServerResponse) handler,
-    RouterFactory factory, void delegate(WebView) configure) {
+    RouterFactory factory, void delegate(WebView) configure, bool localPdfDownloads = false) {
     options.validate();
     if (handler is null && factory is null) throw new Exception("HTTP handler or router factory required");
     auto token = options.protectedMode ? newSessionToken() : "";
@@ -190,6 +191,7 @@ private void runDesktopImpl(DesktopSettings options,
     if (options.protectedMode) {
         version (linux) {
             check(vibe_webview_restrict_navigation(view.handle, options.port));
+            check(vibe_webview_configure_pdf_downloads(view.handle, options.port, localPdfDownloads ? 1 : 0));
         } else {
             throw new Exception("Native navigation policy unavailable");
         }
@@ -368,12 +370,19 @@ final class DesktopApplication {
     private RouterFactory factory;
     private void delegate(WebView)[] bindings;
     private bool started;
+    private bool localPdfDownloads;
 
     this(DesktopSettings options, RouterFactory factory) {
         options.validate();
         if (factory is null) throw new Exception("Router factory required");
         this.options = options;
         this.factory = factory;
+    }
+    /// Explicit trusted-code opt-in; save destination is selected in native UI.
+    void enableLocalPdfDownloads(DesktopCapabilities policy) {
+        policy.require(DesktopCapability.saveFileDialog);
+        if (started || !options.protectedMode) throw new Exception("Local PDF download requires unstarted protected application");
+        localPdfDownloads = true;
     }
     void bind(string name, JSONValue delegate(JSONValue) handler) {
         if (options.protectedMode || started || handler is null) throw new Exception("Invalid binding registration");
@@ -396,7 +405,7 @@ final class DesktopApplication {
         runDesktopImpl(options, null, factory, (WebView view) {
             foreach (registration; bindings) registration(view);
             if (configure !is null) configure(view);
-        });
+        }, localPdfDownloads);
     }
 }
 
@@ -451,4 +460,19 @@ unittest {
     static JSONValue handler(JSONValue args, BackendCancellationToken token) { return args; }
     auto protectedApp = new DesktopApplication(DesktopSettings.init, &factory);
     assertThrown(protectedApp.bindCancellableAsync("blocked", &handler));
+}
+
+unittest {
+    import std.exception : assertThrown;
+    import vibe.webview.capabilities : CapabilityDenied;
+    static URLRouter factory() { return new URLRouter; }
+    auto app = new DesktopApplication(DesktopSettings.init, &factory);
+    assertThrown!CapabilityDenied(app.enableLocalPdfDownloads(DesktopCapabilities.init));
+    auto granted = DesktopCapabilities.grant(DesktopCapability.saveFileDialog);
+    app.enableLocalPdfDownloads(granted);
+    assert(app.localPdfDownloads);
+    auto settings = DesktopSettings.init;
+    settings.protectedMode = false;
+    auto unprotected = new DesktopApplication(settings, &factory);
+    assertThrown(unprotected.enableLocalPdfDownloads(granted));
 }

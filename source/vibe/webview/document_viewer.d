@@ -58,7 +58,7 @@ enum documentSignatureMarkup = q"HTML
 <button id="pdf-mark-place" class="btn" disabled>Place mark on this page</button>
 <button id="pdf-mark-remove" class="btn" disabled>Remove placement</button>
 <button id="pdf-mark-build" class="btn btn-primary" disabled>Prepare visual PDF copy</button>
-<a id="pdf-mark-download" class="btn btn-outline-primary" download="visually-marked-copy.pdf" hidden>Download PDF copy</a>
+<a id="pdf-mark-download" class="btn btn-outline-primary" download="visually-marked-copy.pdf" hidden>Save PDF copy</a>
 </div>
 <p id="pdf-mark-status" role="status" class="mt-2 mb-0"></p>
 </section>

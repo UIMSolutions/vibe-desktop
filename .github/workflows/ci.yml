@@ -28,13 +28,18 @@ jobs:
         run: python3 tools/test-resource-compiler.py
       - name: Build library (native build via DUB)
         run: dub build --compiler=ldc2
-      - name: Probe native Webview window sizing
+      - name: Local PDF download policy regression
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror native/linux/test-pdf-download-policy.cpp -o "$RUNNER_TEMP/pdf-download-policy"
+          "$RUNNER_TEMP/pdf-download-policy"
+      - name: Probe native Webview window sizing and download registration
         run: |
           cat > "$RUNNER_TEMP/probe.cc" <<'EOF'
           #define WEBVIEW_HEADER
           #define WEBVIEW_STATIC
           #include <webview/webview.h>
           #include <cstdio>
+          extern "C" int vibe_webview_configure_pdf_downloads(webview_t, unsigned short, int);
           int main() {
             std::printf("WEBVIEW_HINT_NONE=%d\n", int(WEBVIEW_HINT_NONE));
             static_assert(WEBVIEW_HINT_NONE == 0, "D binding size hint mismatch");
@@ -44,8 +49,16 @@ jobs:
             std::printf("native set_size result=%d\n", int(rc));
             auto bad = webview_set_size(w, 1024, 768, static_cast<webview_hint_t>(99));
             std::printf("invalid hint result=%d\n", int(bad));
+            auto disabled = vibe_webview_configure_pdf_downloads(w, 18793, 0);
+            auto duplicate = vibe_webview_configure_pdf_downloads(w, 18793, 1);
             auto destroyed = webview_destroy(w);
-            return rc == WEBVIEW_ERROR_OK && bad == WEBVIEW_ERROR_INVALID_ARGUMENT && destroyed == WEBVIEW_ERROR_OK ? 0 : 1;
+            auto second = webview_create(0, nullptr);
+            if (!second) return 1;
+            auto enabled = vibe_webview_configure_pdf_downloads(second, 18793, 1);
+            auto secondDestroyed = webview_destroy(second);
+            return rc == WEBVIEW_ERROR_OK && bad == WEBVIEW_ERROR_INVALID_ARGUMENT &&
+              destroyed == WEBVIEW_ERROR_OK && secondDestroyed == WEBVIEW_ERROR_OK &&
+              disabled == 0 && duplicate != 0 && enabled == 0 ? 0 : 1;
           }
           EOF
           g++ -std=c++11 "$RUNNER_TEMP/probe.cc" \

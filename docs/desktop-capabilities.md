@@ -20,8 +20,8 @@ Protected mode continues to prohibit native JavaScript bindings.
 
 The clipboard facade and deny-before-dispatch unit tests are implemented.
 A GTK clipboard adapter and integration test now exist; CI verification is pending.
-Cross-thread GUI dispatch is still required. Dialog, notification and window capability names
-are reserved; their services are not implemented yet. File selection will
+Cross-thread GUI dispatch is still required. Open-file dialog, notification and window capability names
+are reserved; their general services are not implemented yet. A narrow PDF save policy is described below. File selection will
 not imply arbitrary filesystem access. Windows and macOS remain unverified.
 
 ## Native clipboard on Linux
@@ -46,3 +46,25 @@ state must be immutable or explicitly synchronized. Do not block a vibe.d
 fiber waiting for a GUI job. This initial dispatcher requires an explicit
 owner-side pump: automatic Webview event-loop scheduling and async result
 futures are not yet integrated. It is not exposed to browser code.
+
+## Opt-in protected PDF downloads (Linux)
+
+Trusted application code may call
+`DesktopApplication.enableLocalPdfDownloads(DesktopCapabilities.grant(DesktopCapability.saveFileDialog))`
+before running a protected application. There is no opt-in in the default
+settings, no general filesystem or download API, and no new HTTP or JS
+binding. The protected WebKit context rejects downloads without an associated
+view and downloads initiated by its guarded view unless explicitly enabled
+and matching that view's exact loopback Blob origin. Other associated views
+are not modified. A user-gesture Blob navigation, if encountered, is
+converted to a download, never displayed as a page. An HTML download event
+may bypass navigation policy, but it still requires native file selection.
+
+Only a PDF MIME response with a declared nonzero length up to 64 MiB is
+eligible. MIME metadata does not validate the contents. At most one download
+per protected view can be active; a GTK modal save chooser must accept a new
+local .pdf destination. WebKit overwrite permission is disabled. User
+cancellation, unsupported responses, and closing the browser cancel the
+transfer; an interrupted transfer can leave a partial file. This is not a
+general-purpose file dialog service. WebKitGTK 2.40+ is required for opt-in
+asynchronous destination handling. Native UI end-to-end testing is pending.
