@@ -1,0 +1,4 @@
+name "vibe-webview-signature-pad"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets" "../../assets/signature"

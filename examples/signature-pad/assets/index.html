@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signature pad</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><main><h1>Handwritten signature</h1>
+<p>Draw a mark using a mouse, touch screen or stylus. Nothing is stored or transmitted.</p>
+<canvas id="pad" width="640" height="200" aria-label="Handwritten signature drawing area"></canvas>
+<div class="actions"><button id="undo">Undo stroke</button><button id="clear">Clear</button>
+<button id="export" disabled>Show signature JSON</button></div>
+<p id="status" role="status">No mark captured.</p><label for="data">Coordinate data</label>
+<textarea id="data" readonly rows="6"></textarea>
+<p>Handwritten capture only, not a cryptographic signature or biometric proof. Use your application's alternative approval process if you cannot draw.</p>
+</main></body></html>

@@ -7,7 +7,8 @@ enum DesktopCapability : uint {
     openFileDialog = 1u << 2,
     saveFileDialog = 1u << 3,
     notification = 1u << 4,
-    windowControl = 1u << 5
+    windowControl = 1u << 5,
+    biometricVerify = 1u << 6
 }
 
 final class CapabilityDenied : Exception {
@@ -17,7 +18,7 @@ final class CapabilityDenied : Exception {
 /// Immutable-after-construction policy, owned by trusted D application code.
 struct DesktopCapabilities {
     private uint mask;
-    private enum uint knownMask = (1u << 6) - 1;
+    private enum uint knownMask = (1u << 7) - 1;
 
     static DesktopCapabilities grant(DesktopCapability[] values...) {
         DesktopCapabilities result;
