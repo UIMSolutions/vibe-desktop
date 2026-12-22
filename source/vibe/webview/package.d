@@ -6,6 +6,7 @@ import vibe.http.router : URLRouter;
 import std.file : readText;
 public alias AsyncHandler = JSONValue function(JSONValue);
 private struct AsyncRequest { string id; string args; AsyncHandler handler; }
+private enum asyncBatchSize = 16;
 import core.thread : Thread;
 import core.atomic : atomicLoad, atomicStore;
 import core.time : msecs;
@@ -194,9 +195,15 @@ private void runDesktopImpl(DesktopSettings options,
                 })
                 : (factory is null ? listenHTTP(settings, handler) : listenHTTP(settings, router));
             scope(exit) listener.stopListening();
+            bool processing;
             auto timer = setTimer(20.msecs, {
+                // A cooperative handler may yield to another timer invocation.
+                // Never overlap batches or end the loop during a running handler.
+                if (processing) return;
                 if (atomicLoad(stop)) { exitEventLoop(false); return; }
-                foreach (job; requests.drain()) {
+                processing = true;
+                scope(exit) processing = false;
+                foreach (job; requests.drain(asyncBatchSize)) {
                     if (atomicLoad(stop)) break;
                     try {
                         auto result = job.handler(parseJSON(job.args));
