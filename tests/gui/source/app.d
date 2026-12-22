@@ -5,6 +5,7 @@ import vibe.http.router : URLRouter;
 import std.json : JSONValue, JSONType;
 import std.stdio : writeln;
 import std.conv : to;
+import std.exception : assertThrown;
 
 JSONValue echo(JSONValue args) { return args; }
 JSONValue fail(JSONValue args) { throw new Exception("expected failure"); }
@@ -47,6 +48,7 @@ URLRouter createRouter() {
 
 void main() {
     bool passed = false;
+    WebView savedView;
     DesktopSettings settings;
     settings.title = "Bridge integration test";
     settings.protectedMode = false; // Native bridge regression test.
@@ -55,12 +57,28 @@ void main() {
     app.bindAsync("asyncEcho", &echo);
     app.bindAsync("asyncFail", &fail);
     app.run((view) {
+        savedView = view;
+        assertThrown(view.close());
+        assertThrown(view.run());
+        assertThrown(view.bind("", (args) => JSONValue(null)));
+        assertThrown(view.bind("invalid\0name", (args) => JSONValue(null)));
+        assertThrown(view.bind("nullHandler", null));
+        assertThrown(view.bindAsync("nullAsync", null));
         view.bind("finish", (args) {
+            assertThrown(view.close());
+            assertThrown(view.run());
             passed = args.array.length == 1 && args.array[0].type == JSONType.true_;
             view.terminate();
             return JSONValue(null);
         });
     });
     if (!passed) throw new Exception("GUI integration test failed");
+    assert(savedView !is null);
+    savedView.close(); // idempotent after DesktopApplication cleanup
+    assertThrown(savedView.title("closed"));
+    assertThrown(savedView.run());
+    assertThrown(savedView.terminate());
+    assertThrown(savedView.bind("closed", (args) => JSONValue(null)));
+    assertThrown(savedView.bindAsync("closedAsync", &echo));
     writeln("GUI integration test passed");
 }

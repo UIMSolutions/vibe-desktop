@@ -19,12 +19,26 @@ private void check(int result) {
     if (result != 0) throw new Exception("Webview error: " ~ result.to!string);
 }
 
-// All methods except native dispatch/terminate must be called on GUI thread.
+// All public methods must be called on the GUI owner thread.
 final class WebView {
     private Handle handle;
     private Mailbox!AsyncRequest requests;
     private Thread owner;
+    private bool managed;
+    private bool running;
     private void checkOwner() { if (Thread.getThis() !is owner) throw new Exception("GUI thread required"); }
+    private void checkOpen() {
+        checkOwner();
+        if (!handle) throw new Exception("WebView is closed");
+    }
+
+    private void validateBinding(string name) {
+        checkOpen();
+        import std.algorithm.searching : canFind;
+        if (!name.length || name.canFind('\0') || name in bindings)
+            throw new Exception("Invalid or duplicate binding name");
+    }
+
     private alias Handler = JSONValue delegate(JSONValue);
     private final class Binding { Handler handler; AsyncHandler asyncHandler; Handle view; Mailbox!AsyncRequest requests; }
     private Binding[string] bindings;
@@ -33,31 +47,56 @@ final class WebView {
         handle = webview_create(debugMode ? 1 : 0, null);
         if (!handle) throw new Exception("Cannot create webview");
     }
-    void close() { checkOwner(); if (handle) { check(webview_destroy(handle)); handle = null; bindings = null; } }
-    void title(string value) { checkOwner(); check(webview_set_title(handle, value.toStringz)); }
-    void size(int width, int height) {
+    /// Destroy a standalone WebView after its event loop has returned.
+    /// DesktopApplication owns its WebView; use terminate() to stop that loop.
+    void close() {
         checkOwner();
+        if (managed || running)
+            throw new Exception("Cannot close a managed or running WebView; use terminate()");
+        if (handle) {
+            check(webview_destroy(handle));
+            handle = null;
+            bindings = null;
+            requests = null;
+        }
+    }
+    void title(string value) { checkOpen(); check(webview_set_title(handle, value.toStringz)); }
+    void size(int width, int height) {
+        checkOpen();
         if (width <= 0 || height <= 0) throw new Exception("Invalid window dimensions");
         auto rc = webview_set_size(handle, width, height, WEBVIEW_HINT_NONE);
         if (rc != 0) throw new Exception("webview_set_size failed: " ~ rc.to!string);
     }
-    void navigate(string url) { checkOwner(); check(webview_navigate(handle, url.toStringz)); }
-    void html(string value) { checkOwner(); check(webview_set_html(handle, value.toStringz)); }
-    void eval(string js) { checkOwner(); check(webview_eval(handle, js.toStringz)); }
-    void run() { checkOwner(); check(webview_run(handle)); }
+    void navigate(string url) { checkOpen(); check(webview_navigate(handle, url.toStringz)); }
+    void html(string value) { checkOpen(); check(webview_set_html(handle, value.toStringz)); }
+    void eval(string js) { checkOpen(); check(webview_eval(handle, js.toStringz)); }
+    private void runLoop() {
+        checkOpen();
+        if (running) throw new Exception("WebView event loop is already running");
+        running = true;
+        scope(exit) running = false;
+        check(webview_run(handle));
+    }
+
+    /// Run a standalone WebView; DesktopApplication owns its own event loop.
+    void run() {
+        checkOpen();
+        if (managed) throw new Exception("DesktopApplication owns the WebView event loop");
+        runLoop();
+    }
     /// Leave the GUI event loop without destroying the native handle.
-    void terminate() { checkOwner(); check(webview_terminate(handle)); }
+    void terminate() { checkOpen(); check(webview_terminate(handle)); }
     void bind(string name, Handler handler) {
-        checkOwner();
-        if (name in bindings) throw new Exception("Duplicate binding");
+        validateBinding(name);
+        if (handler is null) throw new Exception("Binding handler required");
         auto b = new Binding; b.handler = handler; b.view = handle;
         check(webview_bind(handle, name.toStringz, &bridge, cast(void*) b));
         bindings[name] = b;
     }
     void bindAsync(string name, AsyncHandler handler) {
-        checkOwner();
+        validateBinding(name);
         if (requests is null) throw new Exception("Async bindings require runDesktop");
-        if (handler is null || name in bindings) throw new Exception("Invalid binding");
+        if (handler is null) throw new Exception("Binding handler required");
         auto b = new Binding;
         b.asyncHandler = handler;
         b.view = handle;
@@ -99,10 +138,13 @@ private void runDesktopImpl(DesktopSettings options,
     void function(HTTPServerRequest, HTTPServerResponse) handler,
     RouterFactory factory, void delegate(WebView) configure) {
     options.validate();
+    if (handler is null && factory is null) throw new Exception("HTTP handler or router factory required");
     auto token = options.protectedMode ? newSessionToken() : "";
     auto policy = RequestPolicy("127.0.0.1:" ~ options.port.to!string, token);
     auto view = new WebView(options.debugMode);
-    scope(exit) view.close();
+    view.managed = true;
+    // Registered before backend cleanup: scope guards execute in reverse order.
+    scope(exit) { view.managed = false; view.close(); }
     if (options.protectedMode) {
         version (linux) {
             check(vibe_webview_restrict_navigation(view.handle, options.port));
@@ -160,7 +202,10 @@ private void runDesktopImpl(DesktopSettings options,
             signaled = true;
             runEventLoop();
         } catch (Exception e) {
-            if (!signaled) { startupError = e.msg.idup; ready.notify(); }
+            if (!signaled) {
+                startupError = e.msg.length ? e.msg.idup : "Backend startup failed";
+                ready.notify();
+            }
         }
     });
     worker.start();
@@ -171,7 +216,7 @@ private void runDesktopImpl(DesktopSettings options,
     view.size(options.width, options.height);
     if (configure) configure(view);
     view.navigate(policy.origin() ~ "/" ~ (options.protectedMode ? "#" ~ token : ""));
-    view.run();
+    view.runLoop();
 }
 
 /// Configuration for a local desktop application.
