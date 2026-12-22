@@ -5,7 +5,14 @@ import vibe.webview.security;
 import vibe.http.router : URLRouter;
 import std.file : readText;
 public alias AsyncHandler = JSONValue function(JSONValue);
-private struct AsyncRequest { string id; string args; AsyncHandler handler; }
+/// Optional shutdown-aware handler. It must cooperate by checking the token.
+public alias CancellableAsyncHandler = JSONValue function(JSONValue, BackendCancellationToken);
+private struct AsyncRequest {
+    string id;
+    string args;
+    AsyncHandler handler;
+    CancellableAsyncHandler cancellableHandler;
+}
 import core.thread : Thread;
 import core.atomic : atomicLoad, atomicStore;
 import core.time : msecs;
@@ -14,6 +21,19 @@ import std.string : toStringz, fromStringz;
 import std.json : JSONValue, JSONType, parseJSON;
 import std.conv : to;
 import vibe.vibe : HTTPServerSettings, HTTPServerRequest, HTTPServerResponse, listenHTTP, runEventLoop, exitEventLoop, setTimer;
+
+/// Read-only, application-scoped shutdown signal for backend handlers.
+/// The application owns the token; handlers cannot request cancellation.
+final class BackendCancellationToken {
+    private shared bool requested;
+    private this() {}
+    @property bool isCancellationRequested() {
+        return atomicLoad(requested);
+    }
+    private void requestCancellation() {
+        atomicStore(requested, true);
+    }
+}
 
 private void check(int result) {
     if (result != 0) throw new Exception("Webview error: " ~ result.to!string);
@@ -40,7 +60,13 @@ final class WebView {
     }
 
     private alias Handler = JSONValue delegate(JSONValue);
-    private final class Binding { Handler handler; AsyncHandler asyncHandler; Handle view; Mailbox!AsyncRequest requests; }
+    private final class Binding {
+        Handler handler;
+        AsyncHandler asyncHandler;
+        CancellableAsyncHandler cancellableHandler;
+        Handle view;
+        Mailbox!AsyncRequest requests;
+    }
     private Binding[string] bindings;
     this(bool debugMode = false) {
         owner = Thread.getThis();
@@ -94,11 +120,21 @@ final class WebView {
         bindings[name] = b;
     }
     void bindAsync(string name, AsyncHandler handler) {
+        registerAsync(name, handler, null);
+    }
+
+    /// Register a handler that receives the application shutdown signal.
+    void bindCancellableAsync(string name, CancellableAsyncHandler handler) {
+        registerAsync(name, null, handler);
+    }
+
+    private void registerAsync(string name, AsyncHandler handler, CancellableAsyncHandler cancellableHandler) {
         validateBinding(name);
         if (requests is null) throw new Exception("Async bindings require runDesktop");
-        if (handler is null) throw new Exception("Binding handler required");
+        if (handler is null && cancellableHandler is null) throw new Exception("Binding handler required");
         auto b = new Binding;
         b.asyncHandler = handler;
+        b.cancellableHandler = cancellableHandler;
         b.view = handle;
         b.requests = requests;
         check(webview_bind(handle, name.toStringz, &bridge, cast(void*) b));
@@ -107,8 +143,8 @@ final class WebView {
     private static extern(C) void bridge(const(char)* id, const(char)* args, void* context) nothrow {
         auto b = cast(Binding) context;
         try {
-            if (b.asyncHandler !is null) {
-                if (!b.requests.push(AsyncRequest(id.fromStringz.idup, args.fromStringz.idup, b.asyncHandler)))
+            if (b.asyncHandler !is null || b.cancellableHandler !is null) {
+                if (!b.requests.push(AsyncRequest(id.fromStringz.idup, args.fromStringz.idup, b.asyncHandler, b.cancellableHandler)))
                     webview_return(b.view, id, 1, "\"Backend queue unavailable\"".ptr);
                 return;
             }
@@ -161,7 +197,7 @@ private void runDesktopImpl(DesktopSettings options,
     auto requests = new Mailbox!AsyncRequest(options.backendQueueCapacity);
     view.requests = requests;
     auto nativeHandle = view.handle;
-    shared bool stop = false;
+    auto cancellation = new BackendCancellationToken;
     auto ready = new Semaphore;
     string startupError;
     string runtimeError; // Written by the worker, read only after join.
@@ -199,23 +235,27 @@ private void runDesktopImpl(DesktopSettings options,
                 // A cooperative handler may yield to another timer invocation.
                 // Never overlap batches or end the loop during a running handler.
                 if (processing) return;
-                if (atomicLoad(stop)) { exitEventLoop(false); return; }
+                if (cancellation.isCancellationRequested) { exitEventLoop(false); return; }
                 processing = true;
                 scope(exit) processing = false;
                 foreach (job; requests.drain(options.backendBatchSize)) {
-                    if (atomicLoad(stop)) break;
+                    if (cancellation.isCancellationRequested) break;
                     try {
-                        auto result = job.handler(parseJSON(job.args));
-                        webview_return(nativeHandle, job.id.toStringz, 0, result.toString.toStringz);
+                        auto args = parseJSON(job.args);
+                        auto result = job.cancellableHandler is null
+                            ? job.handler(args) : job.cancellableHandler(args, cancellation);
+                        if (!cancellation.isCancellationRequested)
+                            webview_return(nativeHandle, job.id.toStringz, 0, result.toString.toStringz);
                     } catch (Exception) {
-                        webview_return(nativeHandle, job.id.toStringz, 1, "\"Native operation failed\"".ptr);
+                        if (!cancellation.isCancellationRequested)
+                            webview_return(nativeHandle, job.id.toStringz, 1, "\"Native operation failed\"".ptr);
                     }
                 }
             }, true);
             ready.notify();
             signaled = true;
             runEventLoop();
-            if (!atomicLoad(stop)) runtimeError = "Backend event loop exited unexpectedly";
+            if (!cancellation.isCancellationRequested) runtimeError = "Backend event loop exited unexpectedly";
         } catch (Exception e) {
             if (!signaled) {
                 startupError = e.msg.length ? e.msg.idup : "Backend startup failed";
@@ -229,7 +269,7 @@ private void runDesktopImpl(DesktopSettings options,
             atomicStore(backendFailed, true);
             // The GUI is still alive until worker.join() returns.
             // If shutdown is already requested, no GUI dispatch is needed.
-            if (!atomicLoad(stop)) {
+            if (!cancellation.isCancellationRequested) {
                 auto status = webview_dispatch(nativeHandle, &terminateOnGui, null);
                 if (status != 0)
                     runtimeError ~= " (GUI termination dispatch failed: " ~ status.to!string ~ ")";
@@ -239,8 +279,8 @@ private void runDesktopImpl(DesktopSettings options,
     worker.start();
     bool joined;
     void stopAndJoin() {
+        cancellation.requestCancellation();
         requests.close();
-        atomicStore(stop, true);
         worker.join();
         joined = true;
     }
@@ -343,6 +383,11 @@ final class DesktopApplication {
         if (options.protectedMode || started || handler is null) throw new Exception("Invalid binding registration");
         bindings ~= (WebView view) { view.bindAsync(name, handler); };
     }
+    /// Shutdown-aware alternative to bindAsync; unavailable in protected mode.
+    void bindCancellableAsync(string name, CancellableAsyncHandler handler) {
+        if (options.protectedMode || started || handler is null) throw new Exception("Invalid binding registration");
+        bindings ~= (WebView view) { view.bindCancellableAsync(name, handler); };
+    }
     void run(void delegate(WebView) configure = null) {
         if (started) throw new Exception("DesktopApplication is single-use");
         if (options.protectedMode && configure !is null)
@@ -390,4 +435,20 @@ unittest {
         `{"backendPollIntervalMs":1001}`,
         `{"backendPollIntervalMs":"20"}`
     ]) assertThrown(DesktopSettings.fromJson(invalid));
+}
+
+unittest {
+    auto token = new BackendCancellationToken;
+    assert(!token.isCancellationRequested);
+    token.requestCancellation();
+    token.requestCancellation();
+    assert(token.isCancellationRequested);
+}
+
+unittest {
+    import std.exception : assertThrown;
+    static URLRouter factory() { return new URLRouter; }
+    static JSONValue handler(JSONValue args, BackendCancellationToken token) { return args; }
+    auto protectedApp = new DesktopApplication(DesktopSettings.init, &factory);
+    assertThrown(protectedApp.bindCancellableAsync("blocked", &handler));
 }

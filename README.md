@@ -33,7 +33,7 @@ GUI runs on process main thread. HTTP server runs on a dedicated D thread with
 its own vibe event loop. Startup semaphore prevents navigation before listen;
 atomic stop flag and periodic timer request shutdown on the backend thread.
 The JSON bridge runs synchronously on the GUI thread: only short operations.
-Use same-origin REST/WebSocket for backend work. Async handlers can be registered via `view.bindAsync(name, &handler)` inside the runDesktop configure callback. Handlers are plain D function pointers taking and returning JSONValue. By default, the fixed-size FIFO mailbox holds up to 256 queued requests. The backend polls every 20 ms, drains at most 16 jobs per tick without overlapping batches, and resolves JavaScript promises using webview_return. The active batch is counted separately from queue capacity. This is a work-count limit, not a time deadline. Handlers must finish cooperatively; blocking handlers can delay shutdown. A bounded manual GUI dispatcher is available; automatic scheduling and result futures remain future work. Pending requests are discarded when the window closes. Unexpected backend event-loop exit or an exception escaping the backend loop closes the request mailbox and requests GUI termination via native dispatch. After joining the worker, the caller receives a D exception. If native dispatch fails, the user may need to close the window manually; this is not a hard shutdown timeout. Native handle destruction occurs after backend join. `DesktopApplication` owns its WebView and event loop: callbacks must use `terminate()` to request exit, not `close()` or `run()`. Standalone WebViews may be closed after their event loop has returned; subsequent operations fail with an exception and repeated `close()` is harmless.
+Use same-origin REST/WebSocket for backend work. Async handlers can be registered via `view.bindAsync(name, &handler)` inside the runDesktop configure callback. Handlers are plain D function pointers taking and returning JSONValue. By default, the fixed-size FIFO mailbox holds up to 256 queued requests. The backend polls every 20 ms, drains at most 16 jobs per tick without overlapping batches, and resolves JavaScript promises using webview_return. The active batch is counted separately from queue capacity. This is a work-count limit, not a time deadline. Handlers must finish cooperatively; blocking handlers can delay shutdown. For shutdown-aware work, register `bindCancellableAsync` on DesktopApplication or WebView. The function receives a `BackendCancellationToken` with `isCancellationRequested`, which becomes true when the GUI loop ends and before the backend thread is joined. Pending jobs are discarded and completed responses are not sent after cancellation has been observed. This is application-wide shutdown cancellation, not individual JavaScript promise cancellation. A bounded manual GUI dispatcher is available; automatic scheduling and result futures remain future work. Pending requests are discarded when the window closes. Unexpected backend event-loop exit or an exception escaping the backend loop closes the request mailbox and requests GUI termination via native dispatch. After joining the worker, the caller receives a D exception. If native dispatch fails, the user may need to close the window manually; this is not a hard shutdown timeout. Native handle destruction occurs after backend join. `DesktopApplication` owns its WebView and event loop: callbacks must use `terminate()` to request exit, not `close()` or `run()`. Standalone WebViews may be closed after their event loop has returned; subsequent operations fail with an exception and repeated `close()` is harmless.
 
 ## Security and limitations
 
@@ -88,6 +88,25 @@ Queue capacity must be 1–4096, batch size 1–256 and no greater than capacity
 and polling interval 5–1000 ms. Invalid settings are rejected before creating
 the native window. Existing configurations and the legacy runDesktop helper
 retain the defaults. These bounds are not hard execution deadlines.
+
+A shutdown-aware handler can periodically examine the token and release its
+own resources before returning:
+
+```d
+import vibe.desktop : BackendCancellationToken;
+import std.json : JSONValue;
+
+JSONValue processWork(JSONValue args, BackendCancellationToken token) {
+    // Check between bounded units of actual application work.
+    if (token.isCancellationRequested) return JSONValue(null);
+    return args;
+}
+// app.bindCancellableAsync("processWork", &processWork);
+```
+
+This does not interrupt blocking I/O or enforce a deadline; the handler must
+use bounded operations and poll the signal cooperatively. Existing bindAsync
+handlers are unchanged. Both binding forms remain unavailable in protected mode.
 
 The factory executes on the backend thread. In compatibility mode, bindings and the optional run callback execute on the GUI thread. Settings may also be loaded from a JSON file using DesktopSettings.fromFile. The previous runDesktop API remains available.
 
