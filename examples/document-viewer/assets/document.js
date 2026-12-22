@@ -4,8 +4,88 @@ import { getDocument, GlobalWorkerOptions } from '/pdf.mjs';
 GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
-const signaturePanel = createDocumentSignaturePanel($);
+const signaturePanel = createDocumentSignaturePanel($, () => {
+    clearVisualPlacement();
+    updateVisualControls();
+});
 let pdf, task, image, textOpen = false, page = 1, scale = 1.2, rotation = 0, busy = false;
+let visualPlacement = null, visualMark = null, placing = false, visualUrl = null;
+const overlay = $('document-mark-overlay');
+function revokeVisualDownload() {
+    if (visualUrl) URL.revokeObjectURL(visualUrl);
+    visualUrl = null;
+    const link = $('pdf-mark-download');
+    if (link) { link.hidden = true; link.removeAttribute('href'); }
+}
+function drawVisualPreview() {
+    if (!overlay) return;
+    overlay.hidden = true;
+    if (!pdf || !visualPlacement || visualPlacement.page !== page || rotation !== 0 || canvas.hidden) return;
+    overlay.width = canvas.width; overlay.height = canvas.height;
+    const ctx = overlay.getContext('2d');
+    paintVisualMark(ctx, overlay.width, overlay.height, visualPlacement, visualMark);
+    overlay.hidden = false;
+}
+function clearVisualPlacement() {
+    visualPlacement = null; visualMark = null; placing = false;
+    revokeVisualDownload();
+    if (overlay) { overlay.hidden = true; overlay.width = 0; overlay.height = 0; }
+    if ($('pdf-mark-status')) $('pdf-mark-status').textContent = '';
+}
+function updateVisualControls() {
+    if (!$('pdf-visual-mark')) return;
+    $('pdf-visual-mark').hidden = !pdf;
+    $('pdf-mark-place').disabled = busy || !pdf || !signaturePanel?.ready || rotation !== 0;
+    $('pdf-mark-remove').disabled = busy || (!placing && !visualPlacement);
+    $('pdf-mark-build').disabled = busy || !visualPlacement || !pdf || !signaturePanel?.ready;
+    if (pdf && rotation !== 0 && !busy) $('pdf-mark-status').textContent = 'Return to the original page rotation to place a mark.';
+    $('pdf-mark-download').classList.toggle('disabled', busy);
+    canvas.classList.toggle('document-mark-placing', placing && !busy);
+}
+if ($('pdf-visual-mark')) {
+    $('pdf-mark-place').onclick = () => {
+        if (busy || !pdf || !signaturePanel.ready || rotation !== 0) return;
+        clearVisualPlacement();
+        placing = true;
+        $('pdf-mark-status').textContent = 'Click the desired position on this PDF page.';
+        updateVisualControls();
+    };
+    $('pdf-mark-remove').onclick = () => {
+        if (busy) return;
+        clearVisualPlacement(); updateVisualControls();
+    };
+    canvas.addEventListener('click', event => {
+        if (!placing || busy || !pdf || !signaturePanel.ready || rotation !== 0) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const x = (event.clientX-rect.left)/rect.width, y = (event.clientY-rect.top)/rect.height;
+        if (x < 0 || x > 1 || y < 0 || y > 1) return;
+        visualMark = signaturePanel.snapshot().mark;
+        visualPlacement = visualMarkPlacement(page,x,y,canvas.width,canvas.height,visualMark);
+        placing = false; drawVisualPreview();
+        $('pdf-mark-status').textContent = 'Mark placed on page '+page+'. Review before preparing a copy.';
+        updateVisualControls();
+    });
+    $('pdf-mark-build').onclick = async () => {
+        if (busy || !pdf || !visualPlacement || !signaturePanel.ready) return;
+        // Hold one document and immutable-by-convention mark snapshot for the
+        // entire export; all document controls are disabled during rendering.
+        busy = true; controls(); revokeVisualDownload();
+        $('pdf-mark-status').textContent = 'Preparing image-only PDF copy…';
+        try {
+            const blob = await renderVisualPdf(pdf,visualPlacement,visualMark);
+            visualUrl = URL.createObjectURL(blob);
+            const link = $('pdf-mark-download');
+            link.href = visualUrl; link.hidden = false;
+            $('pdf-mark-status').textContent = 'Copy prepared. Select Download PDF copy to save it.';
+        } catch {
+            $('pdf-mark-status').textContent = 'Unable to prepare a visual copy (page, image or size limit).';
+        } finally { busy = false; controls(); }
+    };
+    $('pdf-mark-download').onclick = event => {
+        if (busy || !visualUrl) event.preventDefault();
+    };
+}
 function renderWord(blocks, host) {
     const paragraph = block => {
         const p = document.createElement(block.heading ? 'h'+block.heading : 'p');
@@ -67,6 +147,7 @@ $('sheet-select').onchange=renderSheet;
 $('sheet-filter').oninput=renderSheet;
 function controls() {
     signaturePanel?.refresh(Boolean(pdf || image || textOpen), busy);
+    updateVisualControls();
     $('document-file').disabled = busy;
     for (const id of ['prev','next','minus','plus','rotate','close']) $(id).disabled = busy || !pdf;
     $('close').disabled = busy || !(pdf || image || textOpen);
@@ -80,6 +161,7 @@ function controls() {
 }
 async function render() {
     canvas.hidden = false;
+    if (overlay) overlay.hidden = true;
     if (image) {
         const w = Math.ceil(image.width * scale), h = Math.ceil(image.height * scale);
         if (w * h > 16000000 || w > 8192 || h > 8192) throw new Error('Image too large');
@@ -100,10 +182,12 @@ async function render() {
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     await p.render({ canvasContext: canvas.getContext('2d'), canvas, viewport }).promise;
+    drawVisualPreview();
     $('page').textContent = page + ' / ' + pdf.numPages;
     $('status').textContent = Math.round(scale * 100) + '%';
 }
 async function reset() {
+    clearVisualPlacement();
     signaturePanel?.reset();
     if (task) await task.destroy();
     task = undefined; pdf = undefined;
@@ -187,10 +271,10 @@ $('document-file').addEventListener('change', () => run(async () => {
     pdf = await task.promise;
     await render();
 }));
-$('prev').onclick = () => run(async () => { if (page > 1) { --page; await render(); } });
-$('next').onclick = () => run(async () => { if (page < pdf.numPages) { ++page; await render(); } });
+$('prev').onclick = () => run(async () => { if (page > 1) { if (placing) clearVisualPlacement(); --page; await render(); } });
+$('next').onclick = () => run(async () => { if (page < pdf.numPages) { if (placing) clearVisualPlacement(); ++page; await render(); } });
 $('minus').onclick = () => run(async () => { scale = Math.max(0.5, scale - 0.25); await render(); });
 $('plus').onclick = () => run(async () => { scale = Math.min(3, scale + 0.25); await render(); });
-$('rotate').onclick = () => run(async () => { rotation = (rotation + 90) % 360; await render(); });
+$('rotate').onclick = () => run(async () => { clearVisualPlacement(); rotation = (rotation + 90) % 360; await render(); });
 $('close').onclick = () => run(async () => { await reset(); $('status').textContent = 'Select a document.'; });
 controls();

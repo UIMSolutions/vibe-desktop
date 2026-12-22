@@ -71,8 +71,8 @@ jobs:
       - name: Signature widget regression tests
         run: |
           node --check examples/signature-pad/assets/app.js
-          node --test tests/signature-pad/test.cjs tests/document-signature/test.mjs
-          cat assets/signature/signature-pad.js examples/document-viewer/assets/document-signature.mjs examples/document-viewer/assets/document.js | node --input-type=module --check
+          node --test tests/signature-pad/test.cjs tests/document-signature/test.mjs tests/document-signature/pdf-visual-mark.test.mjs
+          cat assets/signature/signature-pad.js examples/document-viewer/assets/document-signature.mjs examples/document-viewer/assets/pdf-visual-mark.mjs examples/document-viewer/assets/document.js | node --input-type=module --check
       - name: Check PDF viewer JavaScript syntax
         run: |
           node --input-type=module --check < examples/pdf-viewer/assets/app.js

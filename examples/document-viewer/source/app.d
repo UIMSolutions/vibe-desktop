@@ -8,7 +8,7 @@ URLRouter createRouter() {
     auto router = new URLRouter;
     auto assets = new ResourceRegistry;
     assets.addText("/", documentViewerPageWithSignatureCapture());
-    assets.addText("/app.js", import("signature-pad.js") ~ "\n" ~ import("document-signature.mjs") ~ "\n" ~ import("document.js"));
+    assets.addText("/app.js", import("signature-pad.js") ~ "\n" ~ import("document-signature.mjs") ~ "\n" ~ import("pdf-visual-mark.mjs") ~ "\n" ~ import("document.js"));
     assets.addText("/office.mjs", import("office.mjs"));
     assets.addText("/presentation.mjs", import("presentation.mjs"));
     assets.addText("/style.css", import("style.css") ~ "\n" ~ import("document-signature.css"));

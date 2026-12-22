@@ -51,16 +51,31 @@ enum documentSignatureMarkup = q"HTML
 <p id="document-mark-status" role="status" class="mt-2"></p>
 <label for="document-mark-json" class="form-label">Separate JSON record (copy manually)</label>
 <textarea id="document-mark-json" class="form-control" rows="5" readonly></textarea>
+<section id="pdf-visual-mark" class="mt-3 border-top pt-3" hidden>
+<h3 class="h4">Visual PDF copy</h3>
+<p>Choose a position on the displayed PDF page. The copy contains page images only; text search, links, forms, and digital signatures will not carry over.</p>
+<div class="d-flex flex-wrap gap-2">
+<button id="pdf-mark-place" class="btn" disabled>Place mark on this page</button>
+<button id="pdf-mark-remove" class="btn" disabled>Remove placement</button>
+<button id="pdf-mark-build" class="btn btn-primary" disabled>Prepare visual PDF copy</button>
+<a id="pdf-mark-download" class="btn btn-outline-primary" download="visually-marked-copy.pdf" hidden>Download PDF copy</a>
+</div>
+<p id="pdf-mark-status" role="status" class="mt-2 mb-0"></p>
+</section>
 <p class="text-secondary mt-2 mb-0">Nothing is saved or sent automatically. Use an alternative approval process if you cannot draw.</p>
 </div></section>
 HTML";
 
 private string buildDocumentViewerPage(bool capture) {
+    import std.array : replace;
+    auto viewer = capture ? documentViewerMarkup.replace(
+        `<canvas id="canvas" aria-label="Document page" hidden></canvas>`,
+        `<div class="document-page-stack"><canvas id="canvas" aria-label="Document page" hidden></canvas><canvas id="document-mark-overlay" aria-hidden="true" hidden></canvas></div>`) : documentViewerMarkup;
     return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         ~ "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         ~ "<title>Document Viewer</title><link rel=\"stylesheet\" href=\"/style.css\"></head>"
         ~ "<body><main class=\"container-xl py-3\"><h1>Document Viewer</h1>"
-        ~ documentViewerMarkup ~ (capture ? documentSignatureMarkup : "") ~ "</main><script type=\"module\" src=\"/app.js\"></script></body></html>";
+        ~ viewer ~ (capture ? documentSignatureMarkup : "") ~ "</main><script type=\"module\" src=\"/app.js\"></script></body></html>";
 }
 
 string documentViewerPage() { return buildDocumentViewerPage(false); }
@@ -80,4 +95,5 @@ unittest {
     assert(documentViewerPage().canFind("document-file"));
     assert(!documentViewerPage().canFind("document-mark-pad"));
     assert(documentViewerPageWithSignatureCapture().canFind("document-mark-pad"));
+    assert(documentViewerPageWithSignatureCapture().canFind("pdf-mark-build"));
 }
