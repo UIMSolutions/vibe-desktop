@@ -7,11 +7,11 @@ import vibe.http.router : URLRouter;
 URLRouter createRouter() {
     auto router = new URLRouter;
     auto assets = new ResourceRegistry;
-    assets.addText("/", documentViewerPage());
-    assets.addText("/app.js", import("document.js"));
+    assets.addText("/", documentViewerPageWithSignatureCapture());
+    assets.addText("/app.js", import("signature-pad.js") ~ "\n" ~ import("document-signature.mjs") ~ "\n" ~ import("document.js"));
     assets.addText("/office.mjs", import("office.mjs"));
     assets.addText("/presentation.mjs", import("presentation.mjs"));
-    assets.addText("/style.css", import("style.css"));
+    assets.addText("/style.css", import("style.css") ~ "\n" ~ import("document-signature.css"));
     assets.addText("/pdf.mjs", import("pdf.mjs"));
     assets.addText("/pdf.worker.mjs", import("pdf.worker.mjs"));
     assets.addText("/api/pdf-license", import("pdf-license.txt"), "text/plain");

@@ -1,0 +1,3 @@
+.document-mark-pad { display:block; width:100%; max-width:640px; height:auto; touch-action:none; }
+.document-mark-disabled { pointer-events:none; opacity:.65; }
+#document-signature[hidden] { display:none !important; }
