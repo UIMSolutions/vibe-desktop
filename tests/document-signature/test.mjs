@@ -22,6 +22,8 @@ test("mark never carries over to another document, even the same digest", () => 
     session.open(sha);
     assert.equal(session.ready, false);
     pad.ready = true;
+    session.open(sha + "\n");
+    assert.throws(() => session.snapshot());
     session.open("invalid");
     assert.throws(() => session.snapshot());
     session.open(sha); pad.ready = true; session.reset();

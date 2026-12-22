@@ -14,7 +14,7 @@ export class DocumentMarkSession {
     reset() { this.digest = null; this.pad.clear(); }
     open(digest) {
         this.reset();
-        this.digest = typeof digest === "string" && documentDigestPattern.test(digest) ? digest : null;
+        this.digest = typeof digest === "string" && digest.length === 64 && documentDigestPattern.test(digest) ? digest : null;
     }
     get ready() { return this.digest !== null && this.pad.ready; }
     snapshot() {
