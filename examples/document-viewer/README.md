@@ -29,5 +29,29 @@ and served through the existing protected static asset paths.
 A biometric approval workflow can use the separate
 [operation-scoped approval API](../../docs/biometric-operation-approval.md)
 in trusted application code. It is not automatically exposed by the viewer.
-No biometric proof, PDF signature field placement, certificate-based
-signing, or automatic record persistence is implemented here.
+No biometric proof, certificate-based signing, or automatic record persistence is implemented here.
+
+## Visual PDF copy (experimental)
+
+Open a PDF, draw a mark, navigate to the desired page and select **Place mark
+on this page**. Click the location on the page preview to place the mark.
+The overlay is a preview only. Review it and select **Prepare visual PDF
+copy**, then **Download PDF copy**. One placement per document is supported.
+Editing the mark, clearing or switching the document, or changing the
+viewer rotation removes the placement and revokes the prepared download.
+Placement uses the PDF's original page orientation; zoom does not change it.
+
+The export rasterizes every page at a bounded resolution and creates a
+new image-only PDF locally, without copying original PDF objects.
+The result is not an electronic signature, a certified reproduction, or
+an accessible or archival copy: searchable text, links, interactive forms,
+attachments, annotations as objects, metadata, accessibility tags and
+cryptographic signatures are not carried over. Visible content depends on
+PDF.js rendering; review the output and retain the original. Do not rely on
+the copy for document authenticity. Limits: 25 pages, 12 million pixels per
+page, 80 million in total and 64 MiB total PDF output. Large pages may be
+rendered at a lower resolution.
+
+The download uses an explicit browser Blob link, with no server-side file
+write or network transfer. The host WebView must support Blob downloads;
+native download handling and full UI interaction still need manual validation.

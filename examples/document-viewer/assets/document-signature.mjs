@@ -23,7 +23,7 @@ export class DocumentMarkSession {
     }
 }
 
-export function createDocumentSignaturePanel(get) {
+export function createDocumentSignaturePanel(get, onMarkChange = () => {}) {
     if (!get("document-signature")) return null;
     const canvas = get("document-mark-pad"), output = get("document-mark-json");
     let session, open = false, busy = false;
@@ -43,6 +43,7 @@ export function createDocumentSignaturePanel(get) {
     const pad = new globalThis.VibeSignaturePad(canvas, () => {
         output.value = "";
         refresh();
+        onMarkChange();
     });
     session = new DocumentMarkSession(pad);
     get("document-mark-undo").onclick = () => { if (!busy && open) pad.undo(); };
@@ -52,6 +53,8 @@ export function createDocumentSignaturePanel(get) {
         output.value = JSON.stringify(session.snapshot(), null, 2);
     };
     return {
+        get ready() { return session.ready; },
+        snapshot() { return session.snapshot(); },
         reset() { open = false; session.reset(); output.value = ""; refresh(); },
         setDigest(digest) { session.open(digest); refresh(); },
         refresh(documentOpen, rendering) { open = documentOpen; busy = rendering; refresh(); }
