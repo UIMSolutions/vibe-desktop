@@ -14,6 +14,15 @@ struct CapturedSignature {
     uint height;
     SignaturePoint[][] strokes;
 
+    /// Structural equality; nested dynamic arrays must not compare by address.
+    bool opEquals(const CapturedSignature other) const {
+        if (width != other.width || height != other.height ||
+            strokes.length != other.strokes.length) return false;
+        foreach (i, stroke; strokes)
+            if (stroke != other.strokes[i]) return false;
+        return true;
+    }
+
     size_t pointCount() const {
         size_t count;
         foreach (stroke; strokes) count += stroke.length;
@@ -106,7 +115,13 @@ unittest {
         `{"schemaVersion":1,"width":640,"height":200,"strokes":[[[0,0],[640,200]],[[17,20]]]}`);
     assert(mark.pointCount() == 3);
     assert(mark.strokes[0][1] == SignaturePoint(640, 200));
-    assert(CapturedSignature.fromJson(mark.toJson()) == mark);
+    auto restored = CapturedSignature.fromJson(mark.toJson());
+    assert(restored == mark);
+    restored.strokes[0][0].x = 1;
+    assert(restored != mark);
+    restored.strokes[0][0].x = 0;
+    restored.width = 641;
+    assert(restored != mark);
     foreach (invalid; [
         `{"schemaVersion":1,"width":640,"height":200,"strokes":[]}`,
         `{"schemaVersion":1,"width":0,"height":200,"strokes":[[[0,0]]]}`,
