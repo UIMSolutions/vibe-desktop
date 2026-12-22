@@ -40,7 +40,9 @@ void dialog_response(GtkDialog* dialog, gint response, WebKitDownload* download)
     gchar* hostname = nullptr;
     gchar* filename = uri ? g_filename_from_uri(uri, &hostname, nullptr) : nullptr;
     bool valid = filename && !hostname && g_path_is_absolute(filename) &&
-                 g_str_has_suffix(filename, ".pdf");
+                 g_str_has_suffix(filename, ".pdf") &&
+                 !g_file_test(filename, G_FILE_TEST_EXISTS) &&
+                 !g_file_test(filename, G_FILE_TEST_IS_SYMLINK);
     close_dialog(download);
     if (valid) {
         // Never allow an overwrite, including a file created after selection.
@@ -74,6 +76,8 @@ gboolean decide_destination(WebKitDownload* download, gchar*, WebKitWebView* bro
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     gtk_window_set_destroy_with_parent(GTK_WINDOW(dialog), TRUE);
     gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(dialog), TRUE);
+    // Existing files are never eligible, even if the chooser permits selection.
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), FALSE);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), "visually-marked-copy.pdf");
     // Ignore the untrusted WebKit suggested filename.
     g_object_set_data(G_OBJECT(download), dialog_key, dialog);

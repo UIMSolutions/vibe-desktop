@@ -67,4 +67,6 @@ local .pdf destination. WebKit overwrite permission is disabled. User
 cancellation, unsupported responses, and closing the browser cancel the
 transfer; an interrupted transfer can leave a partial file. This is not a
 general-purpose file dialog service. WebKitGTK 2.40+ is required for opt-in
-asynchronous destination handling. Native UI end-to-end testing is pending.
+asynchronous destination handling. A WebKitGTK/Xvfb integration suite covers the native save path, default deny,
+wrong MIME, cancellation and existing destinations. It must pass Linux CI
+before this feature is considered validated.
