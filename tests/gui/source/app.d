@@ -77,6 +77,9 @@ void main() {
     DesktopSettings settings;
     settings.title = "Bridge integration test";
     settings.protectedMode = false; // Native bridge regression test.
+    settings.backendQueueCapacity = 64;
+    settings.backendBatchSize = 7;
+    settings.backendPollIntervalMs = 10;
     auto app = new DesktopApplication(settings, &createRouter);
     app.bind("syncHello", (args) => JSONValue("hello"));
     app.bindAsync("asyncEcho", &echo);

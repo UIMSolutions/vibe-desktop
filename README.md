@@ -33,7 +33,7 @@ GUI runs on process main thread. HTTP server runs on a dedicated D thread with
 its own vibe event loop. Startup semaphore prevents navigation before listen;
 atomic stop flag and periodic timer request shutdown on the backend thread.
 The JSON bridge runs synchronously on the GUI thread: only short operations.
-Use same-origin REST/WebSocket for backend work. Async handlers can be registered via `view.bindAsync(name, &handler)` inside the runDesktop configure callback. Handlers are plain D function pointers taking and returning JSONValue. The fixed-size FIFO mailbox holds up to 256 queued requests. The backend polls every 20 ms, drains at most 16 jobs per tick without overlapping batches, and resolves JavaScript promises using webview_return. Up to 16 jobs can already be in the active batch in addition to the queue capacity. This is a work-count limit, not a time deadline. Handlers must finish cooperatively; blocking handlers can delay shutdown. A bounded manual GUI dispatcher is available; automatic scheduling and result futures remain future work. Pending requests are discarded when the window closes. Unexpected backend event-loop exit or an exception escaping the backend loop closes the request mailbox and requests GUI termination via native dispatch. After joining the worker, the caller receives a D exception. If native dispatch fails, the user may need to close the window manually; this is not a hard shutdown timeout. Native handle destruction occurs after backend join. `DesktopApplication` owns its WebView and event loop: callbacks must use `terminate()` to request exit, not `close()` or `run()`. Standalone WebViews may be closed after their event loop has returned; subsequent operations fail with an exception and repeated `close()` is harmless.
+Use same-origin REST/WebSocket for backend work. Async handlers can be registered via `view.bindAsync(name, &handler)` inside the runDesktop configure callback. Handlers are plain D function pointers taking and returning JSONValue. By default, the fixed-size FIFO mailbox holds up to 256 queued requests. The backend polls every 20 ms, drains at most 16 jobs per tick without overlapping batches, and resolves JavaScript promises using webview_return. The active batch is counted separately from queue capacity. This is a work-count limit, not a time deadline. Handlers must finish cooperatively; blocking handlers can delay shutdown. A bounded manual GUI dispatcher is available; automatic scheduling and result futures remain future work. Pending requests are discarded when the window closes. Unexpected backend event-loop exit or an exception escaping the backend loop closes the request mailbox and requests GUI termination via native dispatch. After joining the worker, the caller receives a D exception. If native dispatch fails, the user may need to close the window manually; this is not a hard shutdown timeout. Native handle destruction occurs after backend join. `DesktopApplication` owns its WebView and event loop: callbacks must use `terminate()` to request exit, not `close()` or `run()`. Standalone WebViews may be closed after their event loop has returned; subsequent operations fail with an exception and repeated `close()` is harmless.
 
 ## Security and limitations
 
@@ -72,6 +72,22 @@ void main() {
     app.run();
 }
 ```
+
+The backend scheduling limits can be set via D fields or a JSON settings object
+(`DesktopSettings.fromFile` or `DesktopSettings.fromJson`):
+
+```json
+{
+  "backendQueueCapacity": 256,
+  "backendBatchSize": 16,
+  "backendPollIntervalMs": 20
+}
+```
+
+Queue capacity must be 1–4096, batch size 1–256 and no greater than capacity,
+and polling interval 5–1000 ms. Invalid settings are rejected before creating
+the native window. Existing configurations and the legacy runDesktop helper
+retain the defaults. These bounds are not hard execution deadlines.
 
 The factory executes on the backend thread. In compatibility mode, bindings and the optional run callback execute on the GUI thread. Settings may also be loaded from a JSON file using DesktopSettings.fromFile. The previous runDesktop API remains available.
 

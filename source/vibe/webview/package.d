@@ -6,7 +6,6 @@ import vibe.http.router : URLRouter;
 import std.file : readText;
 public alias AsyncHandler = JSONValue function(JSONValue);
 private struct AsyncRequest { string id; string args; AsyncHandler handler; }
-private enum asyncBatchSize = 16;
 import core.thread : Thread;
 import core.atomic : atomicLoad, atomicStore;
 import core.time : msecs;
@@ -159,7 +158,7 @@ private void runDesktopImpl(DesktopSettings options,
             throw new Exception("Native navigation policy unavailable");
         }
     }
-    auto requests = new Mailbox!AsyncRequest;
+    auto requests = new Mailbox!AsyncRequest(options.backendQueueCapacity);
     view.requests = requests;
     auto nativeHandle = view.handle;
     shared bool stop = false;
@@ -196,14 +195,14 @@ private void runDesktopImpl(DesktopSettings options,
                 : (factory is null ? listenHTTP(settings, handler) : listenHTTP(settings, router));
             scope(exit) listener.stopListening();
             bool processing;
-            auto timer = setTimer(20.msecs, {
+            auto timer = setTimer(options.backendPollIntervalMs.msecs, {
                 // A cooperative handler may yield to another timer invocation.
                 // Never overlap batches or end the loop during a running handler.
                 if (processing) return;
                 if (atomicLoad(stop)) { exitEventLoop(false); return; }
                 processing = true;
                 scope(exit) processing = false;
-                foreach (job; requests.drain(asyncBatchSize)) {
+                foreach (job; requests.drain(options.backendBatchSize)) {
                     if (atomicLoad(stop)) break;
                     try {
                         auto result = job.handler(parseJSON(job.args));
@@ -269,19 +268,40 @@ struct DesktopSettings {
     bool debugMode = false;
     bool protectedMode = true;
 
+    /// Waiting jobs; active batches are counted separately.
+    uint backendQueueCapacity = 256;
+    /// Maximum jobs dispatched in one backend timer invocation.
+    uint backendBatchSize = 16;
+    /// Polling interval (milliseconds), not a handler execution deadline.
+    uint backendPollIntervalMs = 20;
+
     void validate() const {
         if (!title.length || width <= 0 || height <= 0 || port == 0)
             throw new Exception("Invalid desktop settings");
         if (protectedMode && debugMode) throw new Exception("Debugging forbidden in protected mode");
+        if (backendQueueCapacity == 0 || backendQueueCapacity > 4096)
+            throw new Exception("backendQueueCapacity must be between 1 and 4096");
+        if (backendBatchSize == 0 || backendBatchSize > 256 || backendBatchSize > backendQueueCapacity)
+            throw new Exception("backendBatchSize must be between 1 and min(256, backendQueueCapacity)");
+        if (backendPollIntervalMs < 5 || backendPollIntervalMs > 1000)
+            throw new Exception("backendPollIntervalMs must be between 5 and 1000");
     }
 
     static DesktopSettings fromFile(string path) {
-        auto data = parseJSON(readText(path));
+        return fromJson(readText(path));
+    }
+
+    /// Parse and validate a JSON settings object. Missing fields use defaults.
+    static DesktopSettings fromJson(string text) {
+        auto data = parseJSON(text);
         DesktopSettings result;
         if ("title" in data.object) result.title = data["title"].str;
         if ("width" in data.object) result.width = data["width"].integer.to!int;
         if ("height" in data.object) result.height = data["height"].integer.to!int;
         if ("port" in data.object) result.port = data["port"].integer.to!ushort;
+        if ("backendQueueCapacity" in data.object) result.backendQueueCapacity = data["backendQueueCapacity"].integer.to!uint;
+        if ("backendBatchSize" in data.object) result.backendBatchSize = data["backendBatchSize"].integer.to!uint;
+        if ("backendPollIntervalMs" in data.object) result.backendPollIntervalMs = data["backendPollIntervalMs"].integer.to!uint;
         if ("debugMode" in data.object) {
             auto kind = data["debugMode"].type;
             if (kind != JSONType.true_ && kind != JSONType.false_)
@@ -342,4 +362,32 @@ unittest {
     bool rejected;
     try { settings.validate(); } catch (Exception) { rejected = true; }
     assert(rejected);
+}
+
+unittest {
+    import std.exception : assertThrown;
+    auto defaults = DesktopSettings.fromJson("{}");
+    assert(defaults.backendQueueCapacity == 256);
+    assert(defaults.backendBatchSize == 16);
+    assert(defaults.backendPollIntervalMs == 20);
+    assert(defaults.protectedMode);
+    auto custom = DesktopSettings.fromJson(`{"backendQueueCapacity":64,"backendBatchSize":7,"backendPollIntervalMs":10}`);
+    assert(custom.backendQueueCapacity == 64);
+    assert(custom.backendBatchSize == 7);
+    assert(custom.backendPollIntervalMs == 10);
+    auto minimum = DesktopSettings.fromJson(`{"backendQueueCapacity":1,"backendBatchSize":1,"backendPollIntervalMs":5}`);
+    assert(minimum.backendQueueCapacity == 1);
+    auto maximum = DesktopSettings.fromJson(`{"backendQueueCapacity":4096,"backendBatchSize":256,"backendPollIntervalMs":1000}`);
+    assert(maximum.backendBatchSize == 256);
+    foreach (invalid; [
+        `{"backendQueueCapacity":0}`,
+        `{"backendQueueCapacity":4097}`,
+        `{"backendQueueCapacity":-1}`,
+        `{"backendBatchSize":0}`,
+        `{"backendBatchSize":257}`,
+        `{"backendQueueCapacity":8,"backendBatchSize":9}`,
+        `{"backendPollIntervalMs":4}`,
+        `{"backendPollIntervalMs":1001}`,
+        `{"backendPollIntervalMs":"20"}`
+    ]) assertThrown(DesktopSettings.fromJson(invalid));
 }
