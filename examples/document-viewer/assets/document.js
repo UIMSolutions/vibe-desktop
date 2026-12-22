@@ -4,6 +4,7 @@ import { getDocument, GlobalWorkerOptions } from '/pdf.mjs';
 GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
+const signaturePanel = createDocumentSignaturePanel($);
 let pdf, task, image, textOpen = false, page = 1, scale = 1.2, rotation = 0, busy = false;
 function renderWord(blocks, host) {
     const paragraph = block => {
@@ -65,6 +66,7 @@ function renderSheet() {
 $('sheet-select').onchange=renderSheet;
 $('sheet-filter').oninput=renderSheet;
 function controls() {
+    signaturePanel?.refresh(Boolean(pdf || image || textOpen), busy);
     $('document-file').disabled = busy;
     for (const id of ['prev','next','minus','plus','rotate','close']) $(id).disabled = busy || !pdf;
     $('close').disabled = busy || !(pdf || image || textOpen);
@@ -102,6 +104,7 @@ async function render() {
     $('status').textContent = Math.round(scale * 100) + '%';
 }
 async function reset() {
+    signaturePanel?.reset();
     if (task) await task.destroy();
     task = undefined; pdf = undefined;
     if (image) image.close();
@@ -129,15 +132,19 @@ $('document-file').addEventListener('change', () => run(async () => {
     await reset();
     if (file.size > 50 * 1024 * 1024) throw new Error('File too large');
     const ext = file.name.split('.').pop().toLowerCase();
+    if (['txt','md','csv','json','xml','html','htm','log'].includes(ext) && file.size > 2 * 1024 * 1024)
+        throw new Error('Text too large');
+    const bytes = await file.arrayBuffer();
+    if (signaturePanel) signaturePanel.setDigest(await hashDocumentBytes(bytes));
     if (ext==='docx') {
-        const blocks=await wordPreview(await file.arrayBuffer());
+        const blocks=await wordPreview(bytes);
         renderWord(blocks,$('word-panel'));
         $('word-panel').hidden=false; textOpen=true;
         $('page').textContent='1 / 1'; $('status').textContent=file.name+' — structured content preview';
         return;
     }
     if (ext==='xlsx') {
-        workbook=await officePreview(await file.arrayBuffer(),ext,true);
+        workbook=await officePreview(bytes,ext,true);
         workbook.forEach((sheet,i)=>{
             const option=document.createElement('option'); option.value=String(i);
             option.textContent=sheet.name.split('/').pop(); $('sheet-select').append(option);
@@ -147,14 +154,13 @@ $('document-file').addEventListener('change', () => run(async () => {
         renderSheet(); return;
     }
     if (ext==='pptx') {
-        createPresentationViewer($('presentation-panel'),await officePreview(await file.arrayBuffer(),ext,true));
+        createPresentationViewer($('presentation-panel'),await officePreview(bytes,ext,true));
         $('presentation-panel').hidden = false; textOpen = true;
         $('page').textContent = 'Presentation'; $('status').textContent = file.name + ' — slide text preview';
         return;
     }
     if (['txt','md','csv','json','xml','html','htm','log'].includes(ext)) {
-        if (file.size > 2 * 1024 * 1024) throw new Error('Text too large');
-        const value = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+        const value = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
         $('document-text').textContent = value;
         $('document-text').hidden = false; textOpen = true;
         $('page').textContent = '1 / 1'; $('status').textContent = file.name;
@@ -162,20 +168,20 @@ $('document-file').addEventListener('change', () => run(async () => {
     }
     if (['png','jpg','jpeg','webp','gif','bmp'].includes(ext)) {
         const types = {png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',bmp:'image/bmp'};
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const ascii = (at, str) => [...str].every((c,i) => bytes[at+i] === c.charCodeAt(0));
-        const signatures = {png: bytes[0]===137 && ascii(1,'PNG') && bytes[4]===13 && bytes[5]===10 && bytes[6]===26 && bytes[7]===10,
-            jpg: bytes[0]===255 && bytes[1]===216 && bytes[2]===255,
-            jpeg: bytes[0]===255 && bytes[1]===216 && bytes[2]===255,
+        const imageBytes = new Uint8Array(bytes);
+        const ascii = (at, str) => [...str].every((c,i) => imageBytes[at+i] === c.charCodeAt(0));
+        const signatures = {png: imageBytes[0]===137 && ascii(1,'PNG') && imageBytes[4]===13 && imageBytes[5]===10 && imageBytes[6]===26 && imageBytes[7]===10,
+            jpg: imageBytes[0]===255 && imageBytes[1]===216 && imageBytes[2]===255,
+            jpeg: imageBytes[0]===255 && imageBytes[1]===216 && imageBytes[2]===255,
             webp: ascii(0,'RIFF') && ascii(8,'WEBP'), gif: ascii(0,'GIF87a') || ascii(0,'GIF89a'), bmp: ascii(0,'BM')};
         if (!signatures[ext]) throw new Error('Invalid image');
-        image = await createImageBitmap(new Blob([bytes], {type: types[ext]}));
+        image = await createImageBitmap(new Blob([imageBytes], {type: types[ext]}));
         if (image.width * image.height > 16000000) throw new Error('Image too large');
         scale = Math.min(1, 8192/image.width, 8192/image.height);
         await render(); return;
     }
     if (ext !== 'pdf') throw new Error('Unsupported document');
-    const data = new Uint8Array(await file.arrayBuffer());
+    const data = new Uint8Array(bytes);
     task = getDocument({ data, isEvalSupported: false, useWasm: false, disableFontFace: true,
         useSystemFonts: false, isOffscreenCanvasSupported: false, isImageDecoderSupported: false });
     pdf = await task.promise;
