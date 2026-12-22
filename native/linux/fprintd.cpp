@@ -96,26 +96,28 @@ Status error_status(GError *error) {
     return absent ? unavailable : failed;
 }
 
-Status verify(unsigned timeout_ms) {
-    // Refuse privileged or setuid processes; never accept an arbitrary username.
-    if (getuid() == 0 || geteuid() != getuid()) return failed;
+// Internal entry point also used by the private-bus integration test.
+Status verify_at_address(unsigned timeout_ms, const char *address) {
     if (timeout_ms < 1000 || timeout_ms > 60000) return failed;
     Session s;
-    // Do not honor a caller-supplied DBUS_SYSTEM_BUS_ADDRESS override.
     s.connection = g_dbus_connection_new_for_address_sync(
-        "unix:path=/run/dbus/system_bus_socket",
+        address,
         static_cast<GDBusConnectionFlags>(G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT |
                                          G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION),
         nullptr, nullptr, nullptr);
     if (!s.connection) return unavailable;
     g_dbus_connection_set_exit_on_close(s.connection, FALSE);
 
-    auto activated = s.call(bus, bus_path, bus, "StartServiceByName",
-        g_variant_new("(su)", service, 0u), G_VARIANT_TYPE("(u)"));
-    if (!activated) return unavailable;
-    g_variant_unref(activated);
     auto owner_reply = s.call(bus, bus_path, bus, "GetNameOwner",
         g_variant_new("(s)", service), G_VARIANT_TYPE("(s)"));
+    if (!owner_reply) {
+        auto activated = s.call(bus, bus_path, bus, "StartServiceByName",
+            g_variant_new("(su)", service, 0u), G_VARIANT_TYPE("(u)"));
+        if (!activated) return unavailable;
+        g_variant_unref(activated);
+        owner_reply = s.call(bus, bus_path, bus, "GetNameOwner",
+            g_variant_new("(s)", service), G_VARIANT_TYPE("(s)"));
+    }
     if (!owner_reply) return unavailable;
     g_variant_get(owner_reply, "(s)", &s.owner);
     g_variant_unref(owner_reply);
@@ -155,6 +157,13 @@ Status verify(unsigned timeout_ms) {
     // A positive result is returned only after expected cleanup succeeds.
     const bool clean = s.cleanup();
     return result == verified && !clean ? failed : result;
+}
+
+Status verify(unsigned timeout_ms) {
+    // Refuse privileged or setuid processes; never accept an arbitrary username
+    // or a caller-supplied DBUS_SYSTEM_BUS_ADDRESS override.
+    if (getuid() == 0 || geteuid() != getuid()) return failed;
+    return verify_at_address(timeout_ms, "unix:path=/run/dbus/system_bus_socket");
 }
 }
 

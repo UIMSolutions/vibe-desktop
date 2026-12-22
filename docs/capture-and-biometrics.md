@@ -51,3 +51,14 @@ no match, declined confirmation and timeout cannot verify successfully.
 This implementation is not yet validated on real fingerprint hardware.
 Facial recognition, enrollment, anti-spoofing assessment, challenge/session
 binding, account mapping and other native platform adapters remain open. Never use a fake adapter as a production authentication mechanism. A verified local modality is not by itself application authorization or a qualified electronic signature.
+
+### Automated protocol verification
+
+CI runs a private D-Bus mock against the same implementation used by the
+native adapter. It checks final matches, mismatches, incomplete matches,
+signals from an unrelated connection, unknown terminal statuses, missing
+devices and enrollment, disconnects, and failure of stop/release cleanup.
+It requires no fingerprint hardware, enrollment or biometric samples.
+The test address is internal to the test translation unit; the public ABI
+continues to use only the fixed system bus address. These tests complement,
+but do not replace, validation with real hardware and system permissions.
