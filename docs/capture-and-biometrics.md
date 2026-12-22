@@ -20,4 +20,34 @@ assert(result.status == BiometricVerificationStatus.unavailable);
 
 A real adapter must request local user verification using the operating system or authenticator, bind the check to the intended local user, honor cancellation, and report only a result and verified modality. The library does not request, store or compare raw biometric samples or templates. Absent adapter, unknown modality, platform errors and mismatches never count as successful biometric verification. No automatic native binding, HTTP endpoint or webcam recognition is provided. Generic WebAuthn user verification may be implemented by a PIN as well as a biometric, so do not mark it as biometric-specific unless the trusted adapter has adequate modality evidence. See [W3C Web Authentication](https://www.w3.org/TR/webauthn-3/) for the authenticator-local verification model.
 
-This is an adapter contract, not an actual fingerprint or facial recognition driver. Native hardware integration, enrollment, anti-spoofing, challenge/session binding, account mapping and platform-specific validation have not been implemented. Never use a fake adapter as a production authentication mechanism. A verified local modality is not by itself application authorization or a qualified electronic signature.
+## Linux fprintd adapter (experimental)
+
+Install and configure your distribution's `fprintd` package and enroll the
+current local user's fingerprints using the system settings. The adapter uses
+the system D-Bus socket, not a shell command or a caller-provided username.
+It refuses root and setuid processes, pins the daemon's unique bus owner,
+claims the default reader for the current user, accepts only a final match
+signal, then stops verification and releases the reader. No enrollment,
+template access or deletion is implemented.
+
+```d
+import vibe.desktop.fprintd;
+auto policy = DesktopCapabilities.grant(DesktopCapability.biometricVerify);
+// Supply a real local confirmation from trusted application code.
+auto backend = createFprintdBackend(() { return userConfirmedFingerprintPrompt(); }, 15000);
+auto service = new BiometricVerificationService(policy, backend);
+// Invoke synchronously on a worker; show scan instructions in the trusted UI.
+auto result = service.verify(BiometricModality.fingerprint);
+```
+
+Run the manual console example with `cd examples/fingerprint-verification && dub run --compiler=ldc2` after enrolling a fingerprint in the OS. Do not execute it as root.
+
+The confirmation function in this example is application supplied; no
+automatic approval is permitted. The scan timeout is configurable from one
+to sixty seconds; D-Bus setup, method calls and cleanup add separate latency.
+PolicyKit permissions are not bypassed, and no interactive privilege
+escalation is requested. Missing service, reader or enrollment, errors,
+no match, declined confirmation and timeout cannot verify successfully.
+This implementation is not yet validated on real fingerprint hardware.
+Facial recognition, enrollment, anti-spoofing assessment, challenge/session
+binding, account mapping and other native platform adapters remain open. Never use a fake adapter as a production authentication mechanism. A verified local modality is not by itself application authorization or a qualified electronic signature.

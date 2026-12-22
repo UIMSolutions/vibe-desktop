@@ -55,6 +55,10 @@ jobs:
             $(pkg-config --libs gtk+-3.0 webkit2gtk-4.1) -ldl \
             -o "$RUNNER_TEMP/probe"
           timeout 30s xvfb-run -a dbus-run-session -- "$RUNNER_TEMP/probe"
+      - name: Fingerprint status classification
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror native/linux/test-fprintd-status.cpp -o "$RUNNER_TEMP/fprintd-status"
+          "$RUNNER_TEMP/fprintd-status"
       - name: Run unit tests
         run: dub test --compiler=ldc2
       - name: Build example
@@ -65,7 +69,7 @@ jobs:
           node-version: '22'
       - name: Build business desktop examples
         run: |
-          for example in standalone protected-rest clipboard dispatcher tabler-dashboard widget-gallery product-management sqlite-notes offline-application websocket-monitor master-detail transport-management hexagonal-application neko-desktop graphics-2d graphics-3d model-viewer pdf-viewer document-viewer svg-editor charts-dashboard chartjs-dashboard signature-pad assembly-viewer; do
+          for example in standalone protected-rest clipboard dispatcher tabler-dashboard widget-gallery product-management sqlite-notes offline-application websocket-monitor master-detail transport-management hexagonal-application neko-desktop graphics-2d graphics-3d model-viewer pdf-viewer document-viewer svg-editor charts-dashboard chartjs-dashboard signature-pad fingerprint-verification assembly-viewer; do
             (cd "examples/$example" && dub build --compiler=ldc2) || exit 1
           done
       - name: Signature widget regression tests
