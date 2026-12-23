@@ -1,0 +1,70 @@
+extends layout
+
+block content
+  div.page-header.d-print-none
+    div.container-xl
+      h2.page-title= t("summary.title")
+      div.text-secondary= t("app.subtitle")
+  div.page-body
+    div.container-xl
+      div#status.alert.d-none(role="status")
+      div.row.row-deck.row-cards.mb-3
+        div.col-sm-4
+          div.card
+            div.card-body
+              div.subheader= t("nav.products")
+              div#summary-active.h1.mb-0 –
+        div.col-sm-4
+          div.card
+            div.card-body
+              div.subheader= t("summary.totalValue")
+              div#summary-value.h1.mb-0 –
+        div.col-sm-4
+          div.card
+            div.card-body
+              div.subheader= t("field.stockLevel")
+              div#summary-low.h1.mb-0 –
+      div.row.row-cards
+        div.col-lg-8
+          div.card
+            div.card-header
+              h3.card-title= t("nav.products")
+              div.card-actions
+                label.form-check.form-switch.mb-0
+                  input#show-archived.form-check-input(type="checkbox")
+                  span.form-check-label= t("filter.showArchived")
+            div.table-responsive
+              table.table.table-vcenter.card-table
+                thead
+                  tr
+                    th= t("field.sku")
+                    th= t("field.name")
+                    th.text-end= t("field.priceShort")
+                    th.text-end= t("field.quantity")
+                    th.text-end= t("field.value")
+                    th= t("field.stockLevel")
+                    th= t("common.actions")
+                tbody#products
+        div.col-lg-4
+          form#create.card(autocomplete="off")
+            div.card-header
+              h3.card-title= t("form.create.title")
+            div.card-body
+              div.mb-3
+                label.form-label(for="sku")= t("field.sku")
+                input#sku.form-control(name="sku", required=true, maxlength="20")
+              div.mb-3
+                label.form-label(for="name")= t("field.name")
+                input#name.form-control(name="name", required=true, maxlength="80")
+              div.mb-3
+                label.form-label(for="priceCents")= t("field.price")
+                input#priceCents.form-control(name="priceCents", type="number", min="0", value="100", required=true)
+              div.row
+                div.col.mb-3
+                  label.form-label(for="quantity")= t("field.quantity")
+                  input#quantity.form-control(name="quantity", type="number", min="0", value="10", required=true)
+                div.col.mb-3
+                  label.form-label(for="minimumStock")= t("field.minimumStock")
+                  input#minimumStock.form-control(name="minimumStock", type="number", min="0", value="2", required=true)
+            div.card-footer.text-end
+              button.btn.btn-primary(type="submit")= t("form.create.submit")

@@ -1,0 +1,5 @@
+/inventory
+/dub.selections.json
+/data/*.json
+/node_modules/
+/*-test-application

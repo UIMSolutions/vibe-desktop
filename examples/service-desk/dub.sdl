@@ -1,0 +1,7 @@
+name "vibe-webview-example-service-desk"
+description "Bilingual (en/de) service desk: hexagonal ticket workflow with SLA domain service"
+targetType "executable"
+targetName "service-desk"
+dependency "vibe-webview" path="../.."
+dependency "uim-foundation" version="~>0.2.0"
+stringImportPaths "assets" "config"

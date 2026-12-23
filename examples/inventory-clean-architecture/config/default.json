@@ -1,0 +1,13 @@
+{
+  "desktop": {
+    "title": "Inventory",
+    "width": 1280,
+    "height": 820,
+    "port": 18790,
+    "language": "en",
+    "protectedMode": true
+  },
+  "storage": "memory",
+  "dataPath": "data/inventory.json",
+  "seedDemoData": true
+}
