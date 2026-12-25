@@ -36,7 +36,7 @@ No biometric proof, certificate-based signing, or automatic record persistence i
 Open a PDF, draw a mark, navigate to the desired page and select **Place mark
 on this page**. Click the location on the page preview to place the mark.
 The overlay is a preview only. Review it and select **Prepare visual PDF
-copy**, then **Download PDF copy**. One placement per document is supported.
+copy**, then **Save PDF copy**. One placement per document is supported.
 Editing the mark, clearing or switching the document, or changing the
 viewer rotation removes the placement and revokes the prepared download.
 Placement uses the PDF's original page orientation; zoom does not change it.
@@ -52,6 +52,13 @@ the copy for document authenticity. Limits: 25 pages, 12 million pixels per
 page, 80 million in total and 64 MiB total PDF output. Large pages may be
 rendered at a lower resolution.
 
-The download uses an explicit browser Blob link, with no server-side file
-write or network transfer. The host WebView must support Blob downloads;
-native download handling and full UI interaction still need manual validation.
+The Linux example opts into the native PDF download policy using the
+saveFileDialog capability. Click **Save PDF copy** and choose a new local
+filename ending in .pdf in the GTK save dialog; cancel to avoid saving.
+Existing files are not overwritten. The policy accepts only an origin-bound
+Blob with PDF MIME metadata and a declared size of 1 byte–64 MiB. MIME metadata is not content or signature validation. There is
+no file path endpoint, no native JavaScript binding and no network transfer.
+Requires WebKitGTK 2.40 or newer for asynchronous destination selection.
+Native chooser, cancellation and actual download through the full viewer
+remain subject to interactive validation. A failed/interrupted transfer
+may leave a partial output file; retain the original.

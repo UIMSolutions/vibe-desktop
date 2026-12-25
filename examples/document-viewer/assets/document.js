@@ -77,7 +77,7 @@ if ($('pdf-visual-mark')) {
             visualUrl = URL.createObjectURL(blob);
             const link = $('pdf-mark-download');
             link.href = visualUrl; link.hidden = false;
-            $('pdf-mark-status').textContent = 'Copy prepared. Select Download PDF copy to save it.';
+            $('pdf-mark-status').textContent = 'Copy prepared. Select Save PDF copy to choose a new local file.';
         } catch {
             $('pdf-mark-status').textContent = 'Unable to prepare a visual copy (page, image or size limit).';
         } finally { busy = false; controls(); }
