@@ -102,7 +102,7 @@ jobs:
         run: |
           node --check examples/signature-pad/assets/app.js
           VECTOR_PDF_TEST_OUTPUT="$RUNNER_TEMP/vector-mark.pdf" node --test tests/signature-pad/test.cjs tests/document-signature/test.mjs tests/document-signature/pdf-visual-mark.test.mjs tests/document-signature/pdf-vector-mark.test.mjs
-          pdftotext "$RUNNER_TEMP/vector-mark.pdf" "$RUNNER_TEMP/vector-mark.txt"
+          pdftotext -nopgbrk "$RUNNER_TEMP/vector-mark.pdf" "$RUNNER_TEMP/vector-mark.txt"
           grep -Fx 'VECTOR PAGE 1' "$RUNNER_TEMP/vector-mark.txt"
           grep -Fx 'VECTOR PAGE 2' "$RUNNER_TEMP/vector-mark.txt"
           cat assets/signature/signature-pad.js examples/document-viewer/assets/document-signature.mjs examples/document-viewer/assets/pdf-visual-mark.mjs examples/document-viewer/assets/pdf-vector-mark.mjs examples/document-viewer/assets/document.js | node --input-type=module --check
@@ -144,6 +144,8 @@ jobs:
           python3 test_runner.py
       - name: Office preview WebKit regression tests
         run: python3 tests/office-preview/test_runner.py
+      - name: Protected native vector viewer workflow
+        run: python3 tests/vector-viewer/test_runner.py
       - name: Native clipboard integration
         working-directory: tests/clipboard
         run: |
