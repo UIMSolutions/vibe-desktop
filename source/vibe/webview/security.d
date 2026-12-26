@@ -45,7 +45,7 @@ package struct RequestPolicy {
         if ((method == "GET" || method == "HEAD") &&
             (path == "/" || path == "/index.html" ||
              path == "/app.js" || path == "/style.css" ||
-             path == "/pdf.mjs" || path == "/pdf.worker.mjs" || path == "/office.mjs" || path == "/presentation.mjs")) return 200;
+             path == "/pdf-lib.mjs" || path == "/pdf.mjs" || path == "/pdf.worker.mjs" || path == "/office.mjs" || path == "/presentation.mjs")) return 200;
         return tokenMatches(token, suppliedToken) ? 200 : 401;
     }
 }
@@ -60,6 +60,8 @@ unittest {
     assert(p.validate(p.authority, "", "GET", "", "", "/api") == 401);
     assert(p.validate(p.authority, "", "GET", "", "", "/pdf.worker.mjs") == 200);
     assert(p.validate(p.authority, "", "GET", "", "", "/private.pdf") == 401);
+    assert(p.validate(p.authority, "", "GET", "", "", "/pdf-lib.mjs") == 200);
+    assert(p.validate(p.authority, "", "GET", "", "", "/api/pdf-lib-license") == 401);
     assert(p.validate(p.authority, "", "GET", "", "", "/office.mjs") == 200);
     assert(p.validate(p.authority, "", "GET", "", "", "/private.docx") == 401);
     assert(p.validate(p.authority, "", "GET", t, "", "/api") == 200);

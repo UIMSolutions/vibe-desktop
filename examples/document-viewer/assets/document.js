@@ -38,6 +38,7 @@ function updateVisualControls() {
     $('pdf-mark-place').disabled = busy || !pdf || !signaturePanel?.ready || rotation !== 0;
     $('pdf-mark-remove').disabled = busy || (!placing && !visualPlacement);
     $('pdf-mark-build').disabled = busy || !visualPlacement || !pdf || !signaturePanel?.ready;
+    $('pdf-mark-vector').disabled = $('pdf-mark-build').disabled;
     if (pdf && rotation !== 0 && !busy) $('pdf-mark-status').textContent = 'Return to the original page rotation to place a mark.';
     $('pdf-mark-download').classList.toggle('disabled', busy);
     canvas.classList.toggle('document-mark-placing', placing && !busy);
@@ -66,22 +67,35 @@ if ($('pdf-visual-mark')) {
         $('pdf-mark-status').textContent = 'Mark placed on page '+page+'. Review before preparing a copy.';
         updateVisualControls();
     });
-    $('pdf-mark-build').onclick = async () => {
+    async function preparePdfCopy(vector) {
         if (busy || !pdf || !visualPlacement || !signaturePanel.ready) return;
         // Hold one document and immutable-by-convention mark snapshot for the
         // entire export; all document controls are disabled during rendering.
         busy = true; controls(); revokeVisualDownload();
-        $('pdf-mark-status').textContent = 'Preparing image-only PDF copy…';
+        $('pdf-mark-status').textContent = vector ? 'Preparing restricted vector PDF copy…' : 'Preparing image-only PDF copy…';
         try {
-            const blob = await renderVisualPdf(pdf,visualPlacement,visualMark);
+            let blob;
+            if (vector) {
+                const bytes = await pdf.getData();
+                if (bytes.length > 16 * 1024 * 1024 ||
+                    await hashDocumentBytes(bytes) !== signaturePanel.snapshot().documentSha256)
+                    throw new Error("Document bytes differ or exceed limit");
+                const api = await import('/pdf-lib.mjs');
+                const result = await buildVectorPdf(bytes,visualPlacement,visualMark,api);
+                blob = new Blob([result],{type:"application/pdf"});
+            } else {
+                blob = await renderVisualPdf(pdf,visualPlacement,visualMark);
+            }
             visualUrl = URL.createObjectURL(blob);
             const link = $('pdf-mark-download');
             link.href = visualUrl; link.hidden = false;
-            $('pdf-mark-status').textContent = 'Copy prepared. Select Save PDF copy to choose a new local file.';
+            $('pdf-mark-status').textContent = (vector ? 'Vector copy prepared.' : 'Image-only copy prepared.') + ' Select Save PDF copy to choose a new local file.';
         } catch {
-            $('pdf-mark-status').textContent = 'Unable to prepare a visual copy (page, image or size limit).';
+            $('pdf-mark-status').textContent = vector ? 'Vector copy unavailable for this PDF. Review whether the separate image-only export is suitable.' : 'Unable to prepare a visual copy (page, image or size limit).';
         } finally { busy = false; controls(); }
-    };
+    }
+    $('pdf-mark-build').onclick = () => preparePdfCopy(false);
+    $('pdf-mark-vector').onclick = () => preparePdfCopy(true);
     $('pdf-mark-download').onclick = event => {
         if (busy || !visualUrl) event.preventDefault();
     };
