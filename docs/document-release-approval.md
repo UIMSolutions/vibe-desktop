@@ -78,3 +78,36 @@ does not retain the raw files. The existing viewer still exports files
 locally; it does not automatically invoke a biometric check or claim a
 document release. An application must integrate the trusted workflow
 and verify real biometric hardware separately.
+
+## Review and release immutable candidate bytes
+
+For workflows that load artifacts into memory before presenting them to a
+trusted viewer, use `DocumentReleaseCandidate.prepare` to take bounded,
+independent immutable copies. The source buffers must not be modified
+concurrently during preparation. Each callback receives the same candidate
+by value, including the exact prepared PDF bytes.
+
+```d
+auto candidate = DocumentReleaseCandidate.prepare(
+    sessionReference, accountReference, uniqueOperationId, documentReference,
+    originalBytes, markRecordJson, proposedCopyBytes,
+    DocumentReleaseCopyKind.vectorPdf);
+auto status = approveDocumentReleaseCandidate(
+    biometricService, candidate, BiometricModality.fingerprint,
+    &checkCurrentCandidate, &reviewAndConfirmCandidate, &commitCandidate);
+```
+
+These application callbacks take a `DocumentReleaseCandidate`. Render
+`candidate.copyBytes()` for the user to review, then release those same
+bytes only after the biometric check and atomic business-authorization
+check. Do not reopen a filename after approval. Use
+`candidate.request()` for the immutable-by-value request references, and
+`candidate.matchesManifest()` for an explicit digest recheck.
+
+The candidate is an in-memory convenience, not a durable transaction,
+access-control mechanism or proof of PDF validity. It retains document
+contents and mark coordinates in memory, unlike the digest-only manifest;
+do not log it and keep its lifetime short. Garbage collection is not secure
+erasure. The application still owns account mapping, explicit confirmation,
+unique operation consumption, and atomic release. No browser endpoint is
+added.
