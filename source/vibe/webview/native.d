@@ -9,6 +9,7 @@ extern(C) nothrow @nogc {
         int vibe_webview_fprintd_verify(uint timeoutMs);
     }
     version (linux) int vibe_webview_restrict_navigation(Handle w, ushort port);
+    version (linux) int vibe_webview_configure_pdf_downloads(Handle w, ushort port, int enabled);
     Handle webview_create(int debugMode, void* window);
     int webview_destroy(Handle w);
     int webview_run(Handle w);

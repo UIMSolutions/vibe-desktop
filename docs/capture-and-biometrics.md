@@ -49,8 +49,7 @@ PolicyKit permissions are not bypassed, and no interactive privilege
 escalation is requested. Missing service, reader or enrollment, errors,
 no match, declined confirmation and timeout cannot verify successfully.
 This implementation is not yet validated on real fingerprint hardware.
-Facial recognition, enrollment, anti-spoofing assessment, challenge/session
-binding, account mapping and other native platform adapters remain open. Never use a fake adapter as a production authentication mechanism. A verified local modality is not by itself application authorization or a qualified electronic signature.
+Facial recognition, enrollment, anti-spoofing assessment and other native platform adapters remain open. The native adapter itself does not bind verification to an application account or challenge. Never use a fake adapter as a production authentication mechanism. A verified local modality is not by itself application authorization or a qualified electronic signature.
 
 ### Automated protocol verification
 
@@ -62,3 +61,5 @@ It requires no fingerprint hardware, enrollment or biometric samples.
 The test address is internal to the test translation unit; the public ABI
 continues to use only the fixed system bus address. These tests complement,
 but do not replace, validation with real hardware and system permissions.
+
+For application-side guarded operations, see [Operation-scoped biometric approval](biometric-operation-approval.md). The operation wrapper requires an application-owned session/account mapping and atomic commit guard.

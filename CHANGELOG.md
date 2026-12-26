@@ -2,6 +2,11 @@
 
 ## 0.5.0 — Linux release candidate (unreleased)
 
+- Localization for English and German: `vibe.desktop.i18n` with `DesktopTranslations`, `DesktopLanguage`, Accept-Language/environment negotiation, plurals and number/date formatting, built on `uim-foundation:i18n`; `.properties`/`.po`/`.mo`/`.json` import via `uim-framework:i18n`.
+- `DesktopSettings.language` (JSON key `language`) and `DesktopSettings.withEnvironment()` (`VIBE_DESKTOP_TITLE`, `VIBE_DESKTOP_PORT`, `VIBE_DESKTOP_LANGUAGE`/`LANG`); protected-mode denial text is localized.
+- New bilingual examples: `inventory-clean-architecture` (clean hexagonal reference with Tabler, Diet, REST, CLI and filesystem repository), `i18n-basics` and `service-desk`.
+- Architecture documentation: `uml.md`, `NAFv4.md`, `docs/i18n.md`; README restructured.
+- Replaced deprecated `HTTPServerRequest.path` with `requestPath`.
 - DesktopApplication settings and backend-thread router factory.
 - Synchronous and bounded asynchronous native bridge for trusted content.
 - Protected loopback HTTP mode with session token, Host/Origin checks, CSP and native navigation restrictions.

@@ -1,0 +1,5 @@
+name "vibe-webview-example-i18n-basics"
+description "English/German localization basics with vibe.desktop.i18n"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "assets"

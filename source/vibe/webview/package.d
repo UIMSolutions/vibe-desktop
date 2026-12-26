@@ -1,7 +1,9 @@
 module vibe.webview;
 import vibe.webview.native;
+import vibe.webview.capabilities : DesktopCapabilities, DesktopCapability;
 import vibe.webview.queue;
 import vibe.webview.security;
+public import vibe.webview.i18n;
 import vibe.http.router : URLRouter;
 import std.file : readText;
 public alias AsyncHandler = JSONValue function(JSONValue);
@@ -178,11 +180,12 @@ void runDesktop(string title, ushort port,
 
 private void runDesktopImpl(DesktopSettings options,
     void function(HTTPServerRequest, HTTPServerResponse) handler,
-    RouterFactory factory, void delegate(WebView) configure) {
+    RouterFactory factory, void delegate(WebView) configure, bool localPdfDownloads = false) {
     options.validate();
     if (handler is null && factory is null) throw new Exception("HTTP handler or router factory required");
     auto token = options.protectedMode ? newSessionToken() : "";
     auto policy = RequestPolicy("127.0.0.1:" ~ options.port.to!string, token);
+    auto deniedText = new DesktopTranslations().translate("desktop.request.denied", options.language);
     auto view = new WebView(options.debugMode);
     view.managed = true;
     // Registered before backend cleanup: scope guards execute in reverse order.
@@ -190,6 +193,7 @@ private void runDesktopImpl(DesktopSettings options,
     if (options.protectedMode) {
         version (linux) {
             check(vibe_webview_restrict_navigation(view.handle, options.port));
+            check(vibe_webview_configure_pdf_downloads(view.handle, options.port, localPdfDownloads ? 1 : 0));
         } else {
             throw new Exception("Native navigation policy unavailable");
         }
@@ -220,10 +224,10 @@ private void runDesktopImpl(DesktopSettings options,
                     auto status = policy.validate(req.headers.get("Host", ""),
                         req.headers.get("Origin", ""), req.method.to!string,
                         req.headers.get("X-Desktop-Token", ""),
-                        req.headers.get("Upgrade", ""), req.path.to!string);
+                        req.headers.get("Upgrade", ""), req.requestPath.toString());
                     if (status != 200) {
                         res.statusCode = status;
-                        res.writeBody("Request denied", "text/plain");
+                        res.writeBody(deniedText, "text/plain; charset=UTF-8");
                         return;
                     }
                     router.handleRequest(req, res);
@@ -314,6 +318,8 @@ struct DesktopSettings {
     uint backendBatchSize = 16;
     /// Polling interval (milliseconds), not a handler execution deadline.
     uint backendPollIntervalMs = 20;
+    /// UI language for library texts; applications may reuse it (en or de).
+    DesktopLanguage language = DesktopLanguage.english;
 
     void validate() const {
         if (!title.length || width <= 0 || height <= 0 || port == 0)
@@ -331,6 +337,25 @@ struct DesktopSettings {
         return fromJson(readText(path));
     }
 
+    /// Override fields from environment variables (highest precedence):
+    /// VIBE_DESKTOP_TITLE, VIBE_DESKTOP_PORT and the language variables
+    /// read by `languageFromEnvironment` (VIBE_DESKTOP_LANGUAGE, LC_ALL,
+    /// LC_MESSAGES, LANG). The result is validated.
+    DesktopSettings withEnvironment() const {
+        import std.process : environment;
+        DesktopSettings result = this;
+        auto title = environment.get("VIBE_DESKTOP_TITLE", "");
+        if (title.length) result.title = title;
+        auto port = environment.get("VIBE_DESKTOP_PORT", "");
+        if (port.length) {
+            try result.port = port.to!ushort;
+            catch (Exception) throw new Exception("VIBE_DESKTOP_PORT must be 1-65535");
+        }
+        result.language = languageFromEnvironment(language);
+        result.validate();
+        return result;
+    }
+
     /// Parse and validate a JSON settings object. Missing fields use defaults.
     static DesktopSettings fromJson(string text) {
         auto data = parseJSON(text);
@@ -342,6 +367,11 @@ struct DesktopSettings {
         if ("backendQueueCapacity" in data.object) result.backendQueueCapacity = data["backendQueueCapacity"].integer.to!uint;
         if ("backendBatchSize" in data.object) result.backendBatchSize = data["backendBatchSize"].integer.to!uint;
         if ("backendPollIntervalMs" in data.object) result.backendPollIntervalMs = data["backendPollIntervalMs"].integer.to!uint;
+        if ("language" in data.object) {
+            if (data["language"].type != JSONType.string)
+                throw new Exception("language must be a string ('en' or 'de')");
+            result.language = parseDesktopLanguage(data["language"].str);
+        }
         if ("debugMode" in data.object) {
             auto kind = data["debugMode"].type;
             if (kind != JSONType.true_ && kind != JSONType.false_)
@@ -368,12 +398,19 @@ final class DesktopApplication {
     private RouterFactory factory;
     private void delegate(WebView)[] bindings;
     private bool started;
+    private bool localPdfDownloads;
 
     this(DesktopSettings options, RouterFactory factory) {
         options.validate();
         if (factory is null) throw new Exception("Router factory required");
         this.options = options;
         this.factory = factory;
+    }
+    /// Explicit trusted-code opt-in; save destination is selected in native UI.
+    void enableLocalPdfDownloads(DesktopCapabilities policy) {
+        policy.require(DesktopCapability.saveFileDialog);
+        if (started || !options.protectedMode) throw new Exception("Local PDF download requires unstarted protected application");
+        localPdfDownloads = true;
     }
     void bind(string name, JSONValue delegate(JSONValue) handler) {
         if (options.protectedMode || started || handler is null) throw new Exception("Invalid binding registration");
@@ -396,7 +433,7 @@ final class DesktopApplication {
         runDesktopImpl(options, null, factory, (WebView view) {
             foreach (registration; bindings) registration(view);
             if (configure !is null) configure(view);
-        });
+        }, localPdfDownloads);
     }
 }
 
@@ -438,6 +475,26 @@ unittest {
 }
 
 unittest {
+    import std.exception : assertThrown;
+    assert(DesktopSettings.fromJson("{}").language == DesktopLanguage.english);
+    assert(DesktopSettings.fromJson(`{"language":"de"}`).language == DesktopLanguage.german);
+    assert(DesktopSettings.fromJson(`{"language":"de-CH"}`).language == DesktopLanguage.german);
+    assertThrown(DesktopSettings.fromJson(`{"language":"fr"}`));
+    assertThrown(DesktopSettings.fromJson(`{"language":1}`));
+}
+
+unittest {
+    import std.process : environment;
+    auto saved = environment.get("VIBE_DESKTOP_LANGUAGE", null);
+    scope(exit) {
+        if (saved is null) environment.remove("VIBE_DESKTOP_LANGUAGE");
+        else environment["VIBE_DESKTOP_LANGUAGE"] = saved;
+    }
+    environment["VIBE_DESKTOP_LANGUAGE"] = "de";
+    assert(DesktopSettings.init.withEnvironment().language == DesktopLanguage.german);
+}
+
+unittest {
     auto token = new BackendCancellationToken;
     assert(!token.isCancellationRequested);
     token.requestCancellation();
@@ -451,4 +508,19 @@ unittest {
     static JSONValue handler(JSONValue args, BackendCancellationToken token) { return args; }
     auto protectedApp = new DesktopApplication(DesktopSettings.init, &factory);
     assertThrown(protectedApp.bindCancellableAsync("blocked", &handler));
+}
+
+unittest {
+    import std.exception : assertThrown;
+    import vibe.webview.capabilities : CapabilityDenied;
+    static URLRouter factory() { return new URLRouter; }
+    auto app = new DesktopApplication(DesktopSettings.init, &factory);
+    assertThrown!CapabilityDenied(app.enableLocalPdfDownloads(DesktopCapabilities.init));
+    auto granted = DesktopCapabilities.grant(DesktopCapability.saveFileDialog);
+    app.enableLocalPdfDownloads(granted);
+    assert(app.localPdfDownloads);
+    auto settings = DesktopSettings.init;
+    settings.protectedMode = false;
+    auto unprotected = new DesktopApplication(settings, &factory);
+    assertThrown(unprotected.enableLocalPdfDownloads(granted));
 }

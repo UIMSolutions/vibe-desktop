@@ -20,9 +20,12 @@ variables are needed.
 | master-detail | Product list and details | Trusted local HTML |
 | transport-management | Simulated workflow | Protected |
 | hexagonal-application | Domain and repository ports | Protected |
-| fingerprint-verification | Explicit local fprintd verification (console) | Trusted D, manual hardware |
 | signature-pad | Local coordinate-only handwritten signature capture | Protected |
+| fingerprint-verification | Explicit local fprintd verification (console) | Trusted D, manual hardware |
 | neko-desktop | Tabler, SQLite and hexagonal product CRUD | Protected |
+| inventory-clean-architecture | Clean hexagonal reference app (EN/DE): Tabler + Diet, REST, CLI, memory/filesystem repositories, uim-framework `.properties` catalogs | Protected |
+| i18n-basics | English/German switch, plurals, number/date formatting, Accept-Language negotiation | Protected |
+| service-desk | Bilingual ticket workflow: state machine, SLA domain service, localized errors | Protected |
 
 Run from the repository root, for example:
 
@@ -41,6 +44,16 @@ CI compiles all packages. Separate GUI integration tests exercise the
 underlying features; the interactive examples themselves require manual
 runtime testing.
 
-Tabler Dashboard and Neko Desktop require Node.js/npm for the initial asset
+Tabler Dashboard, Neko Desktop and Inventory require Node.js/npm for the initial asset
 preparation, automatically invoked by DUB. Their CSS is embedded into the
 executable; no npm or node_modules is needed when running the built programs.
+
+## Languages (English / German)
+
+The examples inventory-clean-architecture, i18n-basics and service-desk are fully
+bilingual. They start in the language from `VIBE_DESKTOP_LANGUAGE`, `LC_ALL`,
+`LC_MESSAGES` or `LANG`, and users can switch at runtime. See
+[docs/i18n.md](../docs/i18n.md). Ports: inventory 18790, i18n-basics 18791,
+service-desk 18792.
+
+    VIBE_DESKTOP_LANGUAGE=de dub run --compiler=ldc2

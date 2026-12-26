@@ -1,0 +1,14 @@
+{
+  "demo.title": "Lokalisierung – Grundlagen",
+  "demo.intro": "Texte, Pluralformen, Zahlen und Datumsangaben auf Englisch und Deutsch.",
+  "demo.greeting": "Hallo {name}, willkommen zurück!",
+  "demo.name": "Ihr Name",
+  "demo.count": "Anzahl Dateien",
+  "demo.files.one": "{count} Datei ausgewählt",
+  "demo.files.other": "{count} Dateien ausgewählt",
+  "demo.number": "Formatierte Zahl",
+  "demo.date": "Heute",
+  "demo.negotiated": "Aus Accept-Language ermittelte Sprache",
+  "demo.coverage": "Fehlende deutsche Schlüssel",
+  "demo.none": "keine"
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Localization basics</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="demo.title">Localization basics</h1>
+    <label><span data-i18n="desktop.language">Language</span>
+      <select id="language">
+        <option value="en" data-i18n="desktop.language.en">English</option>
+        <option value="de" data-i18n="desktop.language.de">German</option>
+      </select>
+    </label>
+  </header>
+  <main>
+    <p data-i18n="demo.intro"></p>
+    <div class="row">
+      <label><span data-i18n="demo.name"></span> <input id="name" maxlength="40"></label>
+      <label><span data-i18n="demo.count"></span> <input id="count" type="number" min="0" max="1000" value="1"></label>
+    </div>
+    <dl>
+      <dt>✉</dt><dd id="greeting"></dd>
+      <dt>#</dt><dd id="files"></dd>
+      <dt data-i18n="demo.number"></dt><dd id="number"></dd>
+      <dt data-i18n="demo.date"></dt><dd id="date"></dd>
+      <dt data-i18n="demo.negotiated"></dt><dd id="negotiated"></dd>
+      <dt data-i18n="demo.coverage"></dt><dd id="coverage"></dd>
+    </dl>
+    <p id="error" role="alert"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Service Desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="app.title">Service Desk</h1>
+    <nav id="languages" aria-label="Language">
+      <button type="button" data-lang="en" data-i18n="desktop.language.en">English</button>
+      <button type="button" data-lang="de" data-i18n="desktop.language.de">German</button>
+    </nav>
+  </header>
+  <main>
+    <section class="panel">
+      <h2 data-i18n="app.new">New ticket</h2>
+      <form id="create">
+        <label><span data-i18n="app.subject">Subject</span><input name="subject" required minlength="5" maxlength="120"></label>
+        <label><span data-i18n="app.priority">Priority</span>
+          <select name="priority">
+            <option value="low" data-i18n="priority.low"></option>
+            <option value="normal" data-i18n="priority.normal" selected></option>
+            <option value="high" data-i18n="priority.high"></option>
+            <option value="critical" data-i18n="priority.critical"></option>
+          </select>
+        </label>
+        <button type="submit" class="primary" data-i18n="app.submit">Open ticket</button>
+      </form>
+      <p id="message" role="status"></p>
+    </section>
+    <section>
+      <nav id="filters">
+        <button type="button" data-status="" data-i18n="app.filter.all" class="active">All</button>
+        <button type="button" data-status="open" data-i18n="status.open"></button>
+        <button type="button" data-status="inProgress" data-i18n="status.inProgress"></button>
+        <button type="button" data-status="resolved" data-i18n="status.resolved"></button>
+        <button type="button" data-status="closed" data-i18n="status.closed"></button>
+      </nav>
+      <ul id="tickets"></ul>
+    </section>
+  </main>
+</body>
+</html>

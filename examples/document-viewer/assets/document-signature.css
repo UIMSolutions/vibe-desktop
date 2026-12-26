@@ -1,0 +1,9 @@
+.document-mark-pad { display:block; width:100%; max-width:640px; height:auto; touch-action:none; }
+.document-mark-disabled { pointer-events:none; opacity:.65; }
+#document-signature[hidden] { display:none !important; }
+
+.document-page-stack { position:relative; display:inline-block; vertical-align:top; }
+.document-page-stack canvas { display:block; }
+.document-page-stack #document-mark-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.document-page-stack canvas[hidden], #pdf-visual-mark[hidden], #pdf-mark-download[hidden] { display:none !important; }
+.document-mark-placing { cursor:crosshair; }

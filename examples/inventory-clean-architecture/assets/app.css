@@ -1,0 +1,7 @@
+/* Small additions to Tabler; served together with tabler.min.css as /style.css. */
+.page-header { padding-top: 1rem; }
+.lang-switch { min-width: 5.5rem; }
+#products button + button { margin-left: .25rem; }
+.badge-ok { background: var(--tblr-green-lt); color: var(--tblr-green); }
+.badge-low { background: var(--tblr-yellow-lt); color: var(--tblr-yellow); }
+.badge-empty { background: var(--tblr-red-lt); color: var(--tblr-red); }

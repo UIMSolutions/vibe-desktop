@@ -1,0 +1,14 @@
+{
+  "demo.title": "Localization basics",
+  "demo.intro": "Texts, plurals, numbers and dates in English and German.",
+  "demo.greeting": "Hello {name}, welcome back!",
+  "demo.name": "Your name",
+  "demo.count": "Number of files",
+  "demo.files.one": "{count} file selected",
+  "demo.files.other": "{count} files selected",
+  "demo.number": "Formatted number",
+  "demo.date": "Today",
+  "demo.negotiated": "Language negotiated from Accept-Language",
+  "demo.coverage": "Missing German keys",
+  "demo.none": "none"
+}
