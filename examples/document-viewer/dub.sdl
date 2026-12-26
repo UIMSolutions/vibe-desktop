@@ -1,5 +1,5 @@
 name "vibe-webview-document-viewer"
 targetType "executable"
 dependency "vibe-webview" path="../.."
-stringImportPaths "assets" "../pdf-viewer/.dub/pdf" "../../assets/signature"
-preGenerateCommands "sh \"$PACKAGE_DIR/../pdf-viewer/prepare.sh\"" platform="linux"
+stringImportPaths "assets" "../pdf-viewer/.dub/pdf" "../../assets/signature" ".dub/vector"
+preGenerateCommands "sh \"$PACKAGE_DIR/../pdf-viewer/prepare.sh\"" "sh \"$PACKAGE_DIR/prepare-vector.sh\"" platform="linux"

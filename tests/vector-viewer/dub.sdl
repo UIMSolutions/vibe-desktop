@@ -1,0 +1,5 @@
+name "vector-viewer-tests"
+targetType "executable"
+dependency "vibe-webview" path="../.."
+stringImportPaths "../../examples/document-viewer/assets" "../../examples/document-viewer/.dub/vector" "../../examples/pdf-viewer/.dub/pdf" "../../assets/signature" "."
+preGenerateCommands "sh \"$PACKAGE_DIR/../../examples/pdf-viewer/prepare.sh\"" "sh \"$PACKAGE_DIR/../../examples/document-viewer/prepare-vector.sh\"" platform="linux"

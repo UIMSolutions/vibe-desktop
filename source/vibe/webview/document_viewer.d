@@ -53,11 +53,12 @@ enum documentSignatureMarkup = q"HTML
 <textarea id="document-mark-json" class="form-control" rows="5" readonly></textarea>
 <section id="pdf-visual-mark" class="mt-3 border-top pt-3" hidden>
 <h3 class="h4">Visual PDF copy</h3>
-<p>Choose a position on the displayed PDF page. The copy contains page images only; text search, links, forms, and digital signatures will not carry over.</p>
+<p>Choose a position on the displayed PDF page. Choose an image-only copy or an experimental vector copy for simple PDFs. Neither is a digital signature or a sanitization tool; interactive features are not supported.</p>
 <div class="d-flex flex-wrap gap-2">
 <button id="pdf-mark-place" class="btn" disabled>Place mark on this page</button>
 <button id="pdf-mark-remove" class="btn" disabled>Remove placement</button>
-<button id="pdf-mark-build" class="btn btn-primary" disabled>Prepare visual PDF copy</button>
+<button id="pdf-mark-build" class="btn btn-primary" disabled>Prepare image-only PDF copy</button>
+<button id="pdf-mark-vector" class="btn" disabled>Prepare vector PDF copy (experimental)</button>
 <a id="pdf-mark-download" class="btn btn-outline-primary" download="visually-marked-copy.pdf" hidden>Save PDF copy</a>
 </div>
 <p id="pdf-mark-status" role="status" class="mt-2 mb-0"></p>
@@ -96,4 +97,5 @@ unittest {
     assert(!documentViewerPage().canFind("document-mark-pad"));
     assert(documentViewerPageWithSignatureCapture().canFind("document-mark-pad"));
     assert(documentViewerPageWithSignatureCapture().canFind("pdf-mark-build"));
+    assert(documentViewerPageWithSignatureCapture().canFind("pdf-mark-vector"));
 }

@@ -35,7 +35,7 @@ No biometric proof, certificate-based signing, or automatic record persistence i
 
 Open a PDF, draw a mark, navigate to the desired page and select **Place mark
 on this page**. Click the location on the page preview to place the mark.
-The overlay is a preview only. Review it and select **Prepare visual PDF
+The overlay is a preview only. Review it and select **Prepare image-only PDF
 copy**, then **Save PDF copy**. One placement per document is supported.
 Editing the mark, clearing or switching the document, or changing the
 viewer rotation removes the placement and revokes the prepared download.
@@ -62,3 +62,30 @@ Requires WebKitGTK 2.40 or newer for asynchronous destination selection.
 Native chooser, cancellation and actual download through the full viewer
 remain subject to interactive validation. A failed/interrupted transfer
 may leave a partial output file; retain the original.
+
+## Vector PDF copy (experimental)
+
+Select **Prepare vector PDF copy (experimental)** after placing the mark.
+The local PDF-lib adapter (version 1.17.1) builds a fresh PDF from embedded
+page content and draws the captured strokes as vector paths. Text and vector
+graphics generally remain searchable/scalable when supported by the source.
+It checks the original PDF bytes against the captured SHA-256 digest again
+before export. The source remains unchanged.
+
+For this first implementation, input is limited to 16 MiB and 25 pages,
+output to 64 MiB. Only zero-origin, unrotated pages with matching media/crop
+boxes and ordinary page content are supported. Forms, annotations (including
+links and signature widgets), optional content, document actions, name trees,
+nonstandard user units and page groups are refused. Encrypted or malformed
+input is not supported. There is no automatic fallback: choose the existing
+image-only export separately if appropriate. Review the rendered result
+and retain the original. This is not a digital signature, accessibility or
+archival conversion, or a PDF sanitizer; parsing and embedding untrusted PDF
+resources still presents risks, and resource graphs may retain metadata or
+other objects. Do not use vector export to remove sensitive information.
+
+All library resources are embedded at build time (npm installation is
+required for the first build; no CDN/runtime downloads). The dependency and
+known transitive versions are pinned; a registry integrity lockfile is not
+yet supplied. Full native WebView vector export interaction remains to be
+validated; the existing native PDF save tests exercise the common save path.
