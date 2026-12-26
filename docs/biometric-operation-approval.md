@@ -34,3 +34,6 @@ This API does not independently prove account identity, cryptographically
 bind a biometric assertion to a payload, or implement an electronic signature.
 Do not expose callbacks or biometric status as a general HTTP/JavaScript
 authentication endpoint.
+
+For a source PDF, handwritten mark record and proposed output PDF, see the
+[document release manifest API](document-release-approval.md).
