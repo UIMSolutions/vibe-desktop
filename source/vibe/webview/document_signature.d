@@ -4,6 +4,18 @@ public import vibe.webview.signature : CapturedSignature;
 import std.json : JSONValue, JSONType, parseJSON;
 import std.digest.sha : sha256Of;
 
+// Shared by the document mark and release manifest; do not log digests.
+package string documentSha256Hex(const(ubyte)[] bytes) {
+    auto digest = sha256Of(bytes);
+    enum digits = "0123456789abcdef";
+    char[64] encoded;
+    foreach (i, b; digest) {
+        encoded[2*i] = digits[b >> 4];
+        encoded[2*i+1] = digits[b & 15];
+    }
+    return encoded[].idup;
+}
+
 /// Separate document mark record. An editable JSON sidecar is not a digital signature.
 struct DocumentMarkRecord {
     string documentSha256;
@@ -23,14 +35,7 @@ struct DocumentMarkRecord {
     /// Check exact source document bytes, not identity or authenticity.
     bool matchesDocument(const(ubyte)[] document) const {
         validate();
-        auto digest = sha256Of(document);
-        enum digits = "0123456789abcdef";
-        char[64] encoded;
-        foreach (i, b; digest) {
-            encoded[2*i] = digits[b >> 4];
-            encoded[2*i+1] = digits[b & 15];
-        }
-        return documentSha256 == encoded[];
+        return documentSha256 == documentSha256Hex(document);
     }
 
     string toJson() const {
