@@ -136,6 +136,76 @@ BiometricApprovalStatus approveDocumentRelease(
         maxAge);
 }
 
+/// In-memory snapshot for application flows that review and release the same
+/// bytes. No file paths or browser-provided authorization are retained.
+/// The application must keep its input buffers stable during prepare().
+/// Copies may contain sensitive content; keep their lifetime short.
+struct DocumentReleaseCandidate {
+    private DocumentReleaseRequest request_;
+    private immutable(ubyte)[] source_, copy_;
+    private string markJson_;
+
+    static DocumentReleaseCandidate prepare(string sessionId, string accountId,
+        string operationId, string documentId, const(ubyte)[] source,
+        const(char)[] markJson, const(ubyte)[] copy, DocumentReleaseCopyKind kind)
+    {
+        // Bound memory use before copying any untrusted inputs.
+        if (source.length < 5 || source.length > DocumentReleaseManifest.maxSourceBytes ||
+            copy.length < 5 || copy.length > DocumentReleaseManifest.maxCopyBytes ||
+            markJson.length == 0 || markJson.length > DocumentMarkRecord.maxJsonBytes)
+            throw new Exception("Invalid or oversized document release candidate");
+        DocumentReleaseCandidate result;
+        result.source_ = source.idup;
+        result.copy_ = copy.idup;
+        result.markJson_ = markJson.idup;
+        auto manifest = DocumentReleaseManifest.fromArtifacts(
+            result.source_, result.markJson_, result.copy_, kind);
+        result.request_ = DocumentReleaseRequest(sessionId, accountId, operationId,
+            documentId, manifest);
+        result.request_.operation();
+        return result;
+    }
+
+    /// Returned request is a value; changing it cannot modify the candidate.
+    DocumentReleaseRequest request() { return request_; }
+    immutable(ubyte)[] sourceBytes() const { return source_; }
+    immutable(ubyte)[] copyBytes() const { return copy_; }
+    string markRecordJson() const { return markJson_; }
+
+    /// Recheck in the application's atomic release guard if required.
+    bool matchesManifest() {
+        return request_.manifest.matchesArtifacts(source_, markJson_, copy_);
+    }
+}
+
+alias DocumentReleaseCandidateCheck = bool delegate(DocumentReleaseCandidate);
+
+/// Trusted D only. The callbacks receive the same frozen candidate by value.
+/// Present and commit candidate.copyBytes, not bytes reloaded from a path.
+/// The application's atomic guard must still check authorization, current
+/// operation, replay, and the actual bytes being released.
+BiometricApprovalStatus approveDocumentReleaseCandidate(
+    BiometricVerificationService service, DocumentReleaseCandidate candidate,
+    BiometricModality modality, DocumentReleaseCandidateCheck isCurrentAndAuthorized,
+    DocumentReleaseCandidateCheck confirm, DocumentReleaseCandidateCheck commitIfCurrent,
+    Duration maxAge = dur!"seconds"(60))
+{
+    if (isCurrentAndAuthorized is null || confirm is null || commitIfCurrent is null)
+        throw new Exception("Document release requires trusted callbacks");
+    auto request = candidate.request();
+    request.operation(); // Reject the default/unprepared candidate.
+    return approveDocumentRelease(service, request, modality,
+        (DocumentReleaseRequest snapshot) {
+            return snapshot.operation() == request.operation() && isCurrentAndAuthorized(candidate);
+        },
+        (DocumentReleaseRequest snapshot) {
+            return snapshot.operation() == request.operation() && confirm(candidate);
+        },
+        (DocumentReleaseRequest snapshot) {
+            return snapshot.operation() == request.operation() && commitIfCurrent(candidate);
+        }, maxAge);
+}
+
 unittest {
     import std.exception : assertThrown;
 
@@ -210,4 +280,57 @@ unittest {
     auto invalid = request;
     invalid.manifest = DocumentReleaseManifest.init;
     assertThrown(approveDocumentRelease(service,invalid,BiometricModality.fingerprint,&check,&confirm,&commit));
+
+    // Prepare from mutable buffers, then change them. All three callbacks
+    // must continue to see the exact originally selected bytes.
+    auto sourceBuffer = source.dup;
+    auto copyBuffer = copy.dup;
+    auto markBuffer = json.dup;
+    auto frozen = DocumentReleaseCandidate.prepare("session-1", "account-1",
+        "operation-2", "document-1", sourceBuffer, markBuffer, copyBuffer,
+        DocumentReleaseCopyKind.vectorPdf);
+    sourceBuffer[$ - 1] = '!';
+    copyBuffer[$ - 1] = '!';
+    markBuffer[0] = '!';
+    assert(frozen.sourceBytes() == source);
+    assert(frozen.copyBytes() == copy);
+    assert(frozen.markRecordJson() == json);
+    assert(frozen.matchesManifest());
+    auto detachedRequest = frozen.request();
+    detachedRequest.operationId = "other";
+    assert(frozen.request().operationId == "operation-2");
+    bool released;
+    size_t reviewed;
+    bool candidateCheck(DocumentReleaseCandidate value) {
+        return !released && value.request().operationId == "operation-2" &&
+            value.matchesManifest();
+    }
+    bool candidateConfirm(DocumentReleaseCandidate value) {
+        assert(value.copyBytes() == copy && value.markRecordJson() == json);
+        ++reviewed;
+        return true;
+    }
+    bool candidateCommit(DocumentReleaseCandidate value) {
+        if (!candidateCheck(value)) return false;
+        assert(value.copyBytes() == copy);
+        released = true;
+        return true;
+    }
+    assertThrown(approveDocumentReleaseCandidate(service, DocumentReleaseCandidate.init,
+        BiometricModality.fingerprint, &candidateCheck, &candidateConfirm, &candidateCommit));
+    assertThrown(approveDocumentReleaseCandidate(service, frozen,
+        BiometricModality.fingerprint, null, &candidateConfirm, &candidateCommit));
+    assertThrown(DocumentReleaseCandidate.prepare("session-1", "account-1", "operation-2",
+        "document-1", source, markBuffer, copy, DocumentReleaseCopyKind.vectorPdf));
+    backend.result = BiometricVerificationStatus.unavailable;
+    assert(approveDocumentReleaseCandidate(service, frozen, BiometricModality.fingerprint,
+        &candidateCheck, &candidateConfirm, &candidateCommit) == Status.unavailable);
+    assert(!released && reviewed == 1);
+    backend.result = BiometricVerificationStatus.verified;
+    assert(approveDocumentReleaseCandidate(service, frozen, BiometricModality.fingerprint,
+        &candidateCheck, &candidateConfirm, &candidateCommit) == Status.committed);
+    assert(released && reviewed == 2);
+    assert(approveDocumentReleaseCandidate(service, frozen, BiometricModality.fingerprint,
+        &candidateCheck, &candidateConfirm, &candidateCommit) == Status.denied);
+    assert(reviewed == 2);
 }

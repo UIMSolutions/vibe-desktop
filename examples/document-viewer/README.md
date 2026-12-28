@@ -29,6 +29,8 @@ and served through the existing protected static asset paths.
 A biometric approval workflow can use the separate
 [operation-scoped approval API](../../docs/biometric-operation-approval.md)
 in trusted application code. It is not automatically exposed by the viewer.
+For an application-owned workflow that reviews and releases the exact same PDF bytes, see the
+[immutable document release candidate](../../docs/document-release-approval.md#review-and-release-immutable-candidate-bytes).
 No biometric proof, certificate-based signing, or automatic record persistence is implemented here.
 
 ## Visual PDF copy (experimental)
