@@ -1,0 +1,3 @@
+name "vibe-webview-fingerprint-verification"
+targetType "executable"
+dependency "vibe-webview" path="../.."

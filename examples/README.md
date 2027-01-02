@@ -21,6 +21,7 @@ variables are needed.
 | transport-management | Simulated workflow | Protected |
 | hexagonal-application | Domain and repository ports | Protected |
 | signature-pad | Local coordinate-only handwritten signature capture | Protected |
+| fingerprint-verification | Explicit local fprintd verification (console) | Trusted D, manual hardware |
 | neko-desktop | Tabler, SQLite and hexagonal product CRUD | Protected |
 | inventory-clean-architecture | Clean hexagonal reference app (EN/DE): Tabler + Diet, REST, CLI, memory/filesystem repositories, uim-framework `.properties` catalogs | Protected |
 | i18n-basics | English/German switch, plurals, number/date formatting, Accept-Language negotiation | Protected |
